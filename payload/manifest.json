@@ -1,0 +1,155 @@
+{
+  "name": "tsukiyomi",
+  "channel": "stable",
+  "version": "2026.12.09",
+  "build_exe": "HassleOnline-Win64-Shipping.exe",
+  "build_size": "0xB21D000",
+  "mod_root": "Tsukiyomi",
+  "files": [
+    {
+      "path": "Assets/aim_reticle.png",
+      "size": 3979,
+      "sha256": "1a8403286adcf5610fe77961145f0f1ff60a914f3bafe6b94edd27948fb9015d"
+    },
+    {
+      "path": "Assets/aim_reticle_inner.png",
+      "size": 1608,
+      "sha256": "bd762b43a03d134a1079341b19fbae9a784c23d27a8bd120288a71228dfeaf72"
+    },
+    {
+      "path": "Assets/arrow_hud.png",
+      "size": 1551,
+      "sha256": "3827c70b944f8ddec660f3637d2c3b87d297217fefdc59d666a45980aa11aa57"
+    },
+    {
+      "path": "Assets/card_lens.png",
+      "size": 5233,
+      "sha256": "38e08ff5fa27a0f5a328a5aa44cb82b1ebdbf5f68231f08599e6a2d3e43d41c6"
+    },
+    {
+      "path": "Assets/esp_glow.png",
+      "size": 1988,
+      "sha256": "f55690ad49671f6b31aafc1609bdaaab95d04d056396bbde243ec7c316e51226"
+    },
+    {
+      "path": "Assets/ico_brand.png",
+      "size": 593,
+      "sha256": "4c767f47db4e8900e3ef255df6ebb30a9d3fb22acb4641c8a0ad3459e48f7ad6"
+    },
+    {
+      "path": "Assets/ico_close.png",
+      "size": 827,
+      "sha256": "b76a0277d0d0e240788f786f66d5b1748e5f3ca506ce44b4e74e956b094026e4"
+    },
+    {
+      "path": "Assets/ico_config.png",
+      "size": 1256,
+      "sha256": "a1ef3a4f65f5b19749c949a4dc3b927320c3248a4ac599162eb42c1573fdfedb"
+    },
+    {
+      "path": "Assets/ico_glass.png",
+      "size": 1354,
+      "sha256": "1e4878e1a63d52e5fa650478db65187b2b0f4087ebabbf8f3294e8a8383f0957"
+    },
+    {
+      "path": "Assets/ico_ui.png",
+      "size": 1167,
+      "sha256": "1800842df9515b30a6c43030c6c9b5a3ef685d20b1cb013eb1e2a032027f9f6f"
+    },
+    {
+      "path": "Assets/ico_visuals.png",
+      "size": 1463,
+      "sha256": "278d7d39aeb892b39601dcbc64f32244eaa50196613632a0165cc73961194525"
+    },
+    {
+      "path": "Assets/knob_glass.png",
+      "size": 4473,
+      "sha256": "c87899f369b3b53c71f9208d511c4497f4a13cee1ef6d982fd6d9b6d37839bce"
+    },
+    {
+      "path": "Assets/recess_track.png",
+      "size": 1359,
+      "sha256": "ecaaddfe5004ebf1e9240d2ae7ea0182ea284c5d7d481b22382ba1bdbb24af58"
+    },
+    {
+      "path": "Assets/sheen_overlay.png",
+      "size": 7836,
+      "sha256": "7da80493b39acad20ce96dfeb7660c77961d85a6afb4cf859082cc42baa49efa"
+    },
+    {
+      "path": "Assets/sidebar_lens.png",
+      "size": 5870,
+      "sha256": "d0c467354b0f642bd5b651a7dc43faef3cf0dbb4b43ad07df2958647b1967b89"
+    },
+    {
+      "path": "Assets/theme_cyber.png",
+      "size": 46267,
+      "sha256": "6df78b2493ce05d8d6f2e428ace38c58ecc087d2ffb310b2af20b59483725b01"
+    },
+    {
+      "path": "Assets/theme_emerald.png",
+      "size": 22816,
+      "sha256": "45634d212d1f6caf1bd9dcbb303acb73c6fdf269eb7ba0b752aa79e77122b6ec"
+    },
+    {
+      "path": "Assets/theme_frost.png",
+      "size": 46297,
+      "sha256": "e1b8fd1f066b4449c4ffc9bc34c1e642b3c65bf3fd1b7f77e5b11c9c6a219152"
+    },
+    {
+      "path": "Assets/theme_gold.png",
+      "size": 33183,
+      "sha256": "81a5bb709e6b38e03a0134e249fbe65886e05719111418188a5040deb1633764"
+    },
+    {
+      "path": "Assets/theme_sakura.png",
+      "size": 50194,
+      "sha256": "95e0d063107c4dc3e8ea3d2be3d8074ac9bf31b0c567ef3ac4931f26fa555e7a"
+    },
+    {
+      "path": "Assets/theme_tsukiyomi.png",
+      "size": 55213,
+      "sha256": "a70292ddf5c59a4dfdbd31237a82825a30f7e041145f11bbb9ecf3d6007211ed"
+    },
+    {
+      "path": "Assets/window_lens.png",
+      "size": 6255,
+      "sha256": "bf9ea63d5ce65df76018251774968b4b7c7cc819066d234fdfa8d0693298e2a2"
+    },
+    {
+      "path": "Assets/window_shadow.png",
+      "size": 4381,
+      "sha256": "1c09182457add04de213edde28120a4b675c64f3fc84b49e66a30f02b21a396d"
+    },
+    {
+      "path": "README.md",
+      "size": 1147,
+      "sha256": "38f4055a2e0dfc249272cacc7b5372a61ab7e851736591a6d2961aea944e3ad3"
+    },
+    {
+      "path": "Scripts/cheat_core.lua",
+      "size": 163981,
+      "sha256": "f85fdc623bee9e8c86fd0adbf36f5b0b9b9a31c31805353e88498cd9959a9d0f"
+    },
+    {
+      "path": "Scripts/main.lua",
+      "size": 182200,
+      "sha256": "a5c51c1be7eabd2863fc6bd0d7d58edd46815271bc0df105880c991ecc73507e"
+    },
+    {
+      "path": "Tools/StartVehHelper.bat",
+      "size": 2031,
+      "sha256": "8575e635da41d192099fc7120bcb85b6708b4fa236c95f6ff37a0482d4c244ac"
+    },
+    {
+      "path": "Tools/VehRepairHelper.cs",
+      "size": 57409,
+      "sha256": "3d57e150b019e7ec8f6b30bb43698fd4a227c6274459ac2d90d5105429c02e2f"
+    },
+    {
+      "path": "enabled.txt",
+      "size": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  ]
+}
