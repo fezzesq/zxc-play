@@ -1,13 +1,14 @@
 // TsukiyomiLauncher/src/main.cpp
 // tsukiyomi · Hassle Online · @CUMBOL_BLACTI
-// Русское меню, скрытый бэкенд (гитхаб/пути не показываются), запуск игры через
-// её лаунчер. Чит тянется и проверяется из GitHub, ставится в ue4ss/Mods.
+// Русское меню. Проверяет, скачан ли чит. Держит heartbeat: чит работает только
+// пока лаунчер включён. Гитхаб/пути скрыты. Запуск игры через её лаунчер.
 #include <windows.h>
 #include <string>
 #include <vector>
 #include <iostream>
 #include <fstream>
 #include <filesystem>
+#include <ctime>
 #include "config.hpp"
 #include "term.hpp"
 #include "icon.hpp"
@@ -85,24 +86,18 @@ static void splash() {
     term::write("\n");
 }
 
-// ---- вход по ключу ---------------------------------------------------------
 static bool licenseGate(const gh::Client& client, const std::string& hwid) {
     rule("лицензия");
     status("hwid", hwid, theme::accent2, "#");
-
     std::string saved = lic::recall();
     if (!saved.empty()) {
         status("вход", "найден сохранённый ключ, проверяю...", theme::muted, "·");
         lic::Result r = lic::validate(client, saved, hwid);
         if (r.good()) { status("вход", "с возвращением", theme::ok, "✔"); return true; }
         if (r.outcome == lic::Outcome::WrongMachine || r.outcome == lic::Outcome::UnknownKey) {
-            lic::forget();
-            status("вход", "сохранённый ключ отклонён, введи новый", theme::warn, "!");
-        } else {
-            status("вход", "не удалось проверить сохранённый ключ", theme::warn, "!");
-        }
+            lic::forget(); status("вход", "сохранённый ключ отклонён, введи новый", theme::warn, "!");
+        } else status("вход", "не удалось проверить сохранённый ключ", theme::warn, "!");
     }
-
     for (int tries = 0; tries < 5; ++tries) {
         std::string key = askLine("Введите ключ лицензии (пусто — выход):", theme::accent);
         if (key.empty()) return false;
@@ -117,40 +112,27 @@ static bool licenseGate(const gh::Client& client, const std::string& hwid) {
                 return true;
             case lic::Outcome::WrongMachine:
                 status("вход", "ключ уже привязан к другому ПК", theme::err, "✖");
-                status("hwid", "для сброса отправь продавцу этот HWID: " + hwid, theme::muted, "·");
-                break;
+                status("hwid", "для сброса отправь продавцу этот HWID: " + hwid, theme::muted, "·"); break;
             case lic::Outcome::UnknownKey:
-                status("вход", "ключ не найден, проверь написание", theme::err, "✖");
-                break;
+                status("вход", "ключ не найден, проверь написание", theme::err, "✖"); break;
             case lic::Outcome::NoWriteToken:
-                status("вход", "ключ верный, но регистрация в этой сборке отключена", theme::err, "✖");
-                break;
+                status("вход", "ключ верный, но регистрация в этой сборке отключена", theme::err, "✖"); break;
             case lic::Outcome::NetError:
-                status("вход", "ошибка соединения, попробуй ещё раз", theme::warn, "!");
-                break;
+                status("вход", "ошибка соединения, попробуй ещё раз", theme::warn, "!"); break;
         }
     }
     status("вход", "слишком много попыток", theme::err, "✖");
     return false;
 }
 
-// ---- установка чита (пути и источник не показываем) ------------------------
-static bool doInstall(const gh::Client& client, const detect::Result& game) {
+// Качает чит из GitHub и ставит в Mods (источник/пути не показываем).
+static bool doInstall(const gh::Client& client, const detect::Result& game, const installer::Plan& plan) {
     rule("установка");
-    std::string manPath = std::string(kRepoPayloadPrefix) + "/" + kManifestName;
-    std::string manText, manSha, err; int st = 0;
-    status("чит", "получение данных...", theme::muted, "·");
-    if (!client.getFile(manPath, manText, manSha, st, err)) {
-        status("чит", "не удалось получить данные (" + std::to_string(st) + ")", theme::err, "✖");
-        return false;
-    }
-    installer::Plan plan;
-    if (!installer::parsePlan(manText, plan, err)) { status("чит", "ошибка данных", theme::err, "✖"); return false; }
-
     std::string prefix = std::string(kRepoPayloadPrefix) + "/" + plan.modRoot + "/";
     installer::Fetch fetch = [&](const std::string& rel, std::string& out, std::string& e) {
         std::string sha; int s = 0; return client.getFile(prefix + rel, out, sha, s, e);
     };
+    std::string err;
     auto report = [&](size_t i, size_t n, const std::string&, const char* phase) {
         term::progress("Загрузка чита", (double)i / (double)n, 28, theme::accent, theme::border,
                        std::to_string(i) + "/" + std::to_string(n));
@@ -162,11 +144,11 @@ static bool doInstall(const gh::Client& client, const detect::Result& game) {
         return false;
     }
     term::write("\r"); term::clearLine();
-    status("установка", "чит установлен и проверен", theme::ok, "✔");
+    status("установка", "чит скачан, проверен и установлен", theme::ok, "✔");
     return true;
 }
 
-// ---- запуск игры через её лаунчер ------------------------------------------
+// Запуск игры через её лаунчер (Steam -> античит -> лаунчер -> запасной shipping).
 static void launchGame(const detect::Result& game) {
     if (kAutoStartHelper) {
         fs::path bat = game.modsDir / cfg::kModRoot / "Tools" / "StartVehHelper.bat";
@@ -174,19 +156,46 @@ static void launchGame(const detect::Result& game) {
                       bat.parent_path().wstring().c_str(), SW_HIDE);
     }
     std::string appid = detect::steamAppId(game);
-    HINSTANCE h = (HINSTANCE)31;
+    HINSTANCE h;
     if (!appid.empty()) {
         std::string url = "steam://rungameid/" + appid;
         std::wstring w(url.begin(), url.end());
         h = ShellExecuteW(nullptr, L"open", w.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
     } else {
         fs::path L = detect::launcherExe(game);
-        if (L.empty()) L = game.exePath; // запасной вариант
+        if (L.empty()) L = game.exePath;
         h = ShellExecuteW(nullptr, L"open", L.wstring().c_str(), nullptr,
                           L.parent_path().wstring().c_str(), SW_SHOWNORMAL);
     }
     if ((INT_PTR)h > 32) status("игра", "лаунчер игры запущен", theme::ok, "✔");
-    else                 status("игра", "не удалось запустить лаунчер (запусти игру вручную)", theme::warn, "!");
+    else                 status("игра", "не удалось запустить (запусти игру вручную)", theme::warn, "!");
+}
+
+// Резидентный heartbeat: пока крутится — чит активен. Выход по любой клавише.
+static void guardLoop(const detect::Result& game) {
+    fs::path beat = game.modsDir / cfg::kModRoot / "launcher.beat";
+    status("защита", "чит активен — НЕ закрывай лаунчер, иначе чит выключится", theme::ok, "✔");
+    status("стоп", "нажми любую клавишу, чтобы остановить чит и вернуться в меню", theme::muted, "·");
+    unsigned long long n = 0; int spin = 0;
+    for (;;) {
+        { std::ofstream f(beat, std::ios::binary | std::ios::trunc); if (f) f << (++n); }
+        term::write("\r  " + term::fg(theme::accent) + term::spinner(spin++) + " " + term::reset()
+                    + term::fg(theme::muted) + "heartbeat " + std::to_string(n) + term::reset());
+        bool stop = false;
+        for (int i = 0; i < 10; ++i) { if (term::keyPressed()) { stop = true; break; } Sleep(100); }
+        if (stop) break;
+    }
+    std::error_code ec; fs::remove(beat, ec);
+    term::write("\r"); term::clearLine();
+    status("защита", "остановлено — чит выключится в игре через ~6 сек", theme::warn, "!");
+}
+
+static const char* stateText(installer::State s) {
+    switch (s) {
+        case installer::State::UpToDate: return "установлен и актуален";
+        case installer::State::Outdated: return "требует обновления";
+        default:                         return "не установлен";
+    }
 }
 
 int main(int argc, char** argv) {
@@ -194,7 +203,6 @@ int main(int argc, char** argv) {
     term::hideCursor();
     fs::path here = exeDir();
     Ini ini = readIni(here);
-
     std::string argPath;
     for (int i = 1; i < argc; ++i) { std::string a = argv[i]; if (a == "--path" && i + 1 < argc) argPath = argv[++i]; }
 
@@ -204,22 +212,17 @@ int main(int argc, char** argv) {
     client.owner = kGhOwner; client.repo = kGhRepo; client.branch = kGhBranch;
     client.token = !ini.token.empty() ? ini.token : lic::writeToken();
 
-    // вход
     std::string hw = hwid::get();
     if (!licenseGate(client, hw)) {
         term::write("\n"); status("выход", "нет лицензии", theme::err, "✖");
         askLine("Нажми Enter, чтобы закрыть.", theme::muted); return 1;
     }
 
-    // поиск игры (путь не показываем)
     rule("игра");
     detect::Result game;
     if (!argPath.empty()) detect::acceptExe(fs::path(argPath), game, "override");
     else if (!ini.gamePath.empty()) detect::acceptExe(fs::path(ini.gamePath), game, "ini");
-    if (!game.found) {
-        status("поиск", "ищу игру на компьютере...", theme::muted, "·");
-        game = detect::locate(kAutoDeepScan);
-    }
+    if (!game.found) { status("поиск", "ищу игру на компьютере...", theme::muted, "·"); game = detect::locate(kAutoDeepScan); }
     while (!game.found) {
         std::string p = askLine("Игра не найдена. Укажи путь к " + std::string(kBuildExe) + " (пусто — выход):", theme::accent);
         if (p.empty()) { status("выход", "игра не найдена", theme::err, "✖"); askLine("Нажми Enter, чтобы закрыть.", theme::muted); return 2; }
@@ -229,19 +232,43 @@ int main(int argc, char** argv) {
     if (!game.sizeMatches) status("версия", "сборка игры отличается от проверенной — оффсеты могут не подойти", theme::warn, "!");
     if (!game.ue4ssPresent) status("ue4ss", "UE4SS не найден — поставь его в игру", theme::warn, "!");
 
-    // меню
+    // Манифест один раз -> план + проверка «скачан ли чит».
+    installer::Plan plan; bool havePlan = false; installer::State state = installer::State::Missing;
+    {
+        std::string manPath = std::string(kRepoPayloadPrefix) + "/" + kManifestName;
+        std::string manText, manSha, err; int st = 0;
+        if (client.getFile(manPath, manText, manSha, st, err) && installer::parsePlan(manText, plan, err)) {
+            havePlan = true;
+            state = installer::checkState(plan, game.modsDir);
+        } else {
+            status("чит", "не удалось получить данные о ките (" + std::to_string(st) + ")", theme::err, "✖");
+        }
+    }
+
     for (;;) {
         rule("меню");
-        term::write("  "); term::line(term::fg(theme::accent).append("[1]").append(term::reset()) + " Установить / обновить чит", theme::text);
-        term::write("  "); term::line(term::fg(theme::accent).append("[2]").append(term::reset()) + " Запустить игру", theme::text);
+        term::write("  "); term::line("[чит] " + std::string(stateText(state)),
+                     state == installer::State::UpToDate ? theme::ok : theme::warn, false);
+        const char* lbl1 = (state == installer::State::UpToDate) ? " Переустановить чит"
+                         : (state == installer::State::Outdated) ? " Обновить чит" : " Установить чит";
+        term::write("  "); term::line(term::fg(theme::accent).append("[1]").append(term::reset()) + lbl1, theme::text);
+        term::write("  "); term::line(term::fg(theme::accent).append("[2]").append(term::reset()) + " Запустить игру + активировать чит", theme::text);
         term::write("  "); term::line(term::fg(theme::accent).append("[0]").append(term::reset()) + " Выход", theme::text);
         std::string c = askLine("Выбор:", theme::accent2);
+
         if (c == "1") {
-            doInstall(client, game);
+            if (!havePlan) { status("чит", "нет данных о ките, проверь интернет", theme::err, "✖"); continue; }
+            if (doInstall(client, game, plan)) state = installer::checkState(plan, game.modsDir);
         } else if (c == "2") {
+            if (!havePlan) { status("чит", "нет данных о ките, проверь интернет", theme::err, "✖"); continue; }
+            if (state != installer::State::UpToDate) {
+                status("чит", "чит ещё не установлен — ставлю...", theme::warn, "!");
+                if (!doInstall(client, game, plan)) continue;
+                state = installer::checkState(plan, game.modsDir);
+            }
             rule("запуск");
             launchGame(game);
-            status("готово", "в игре: R — починить авто (1000 HP), меню — остальное", theme::accent, "›");
+            guardLoop(game);
         } else if (c == "0" || c == "q" || c == "exit" || c == "выход") {
             break;
         } else {

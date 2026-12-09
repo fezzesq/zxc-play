@@ -119,6 +119,22 @@ inline bool install(const Plan& plan, const fs::path& modsDir,
     return true;
 }
 
+// Compare installed files under <modsDir>/<modRoot> against the plan.
+enum class State { UpToDate, Missing, Outdated };
+inline State checkState(const Plan& plan, const fs::path& modsDir) {
+    fs::path modDir = modsDir / plan.modRoot;
+    bool anyMissing = false, anyOutdated = false, anyPresent = false;
+    for (const auto& e : plan.files) {
+        std::string data;
+        if (!readWhole(modDir / fs::path(e.path), data)) { anyMissing = true; continue; }
+        anyPresent = true;
+        if (sha256ns::ofString(data) != e.sha256) anyOutdated = true;
+    }
+    if (!anyPresent) return State::Missing;
+    if (anyMissing || anyOutdated) return State::Outdated;
+    return State::UpToDate;
+}
+
 // A fetch that reads from a local payload folder: <dir>/<modRoot>/<path>.
 inline Fetch localFetch(const fs::path& payloadDir, const std::string& modRoot) {
     return [payloadDir, modRoot](const std::string& rel, std::string& out, std::string& err) {
