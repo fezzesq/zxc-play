@@ -34,7 +34,7 @@ static std::string trim(const std::string& s) {
     size_t b = s.find_last_not_of(" \t\r\n\"");
     return (a == std::string::npos) ? std::string() : s.substr(a, b - a + 1);
 }
-struct Ini { std::string gamePath, token; };
+struct Ini { std::string gamePath, token, launcherPath; };
 static Ini readIni(const fs::path& dir) {
     Ini ini; std::ifstream f(dir / "launcher.ini"); if (!f) return ini;
     std::string ln;
@@ -43,6 +43,7 @@ static Ini readIni(const fs::path& dir) {
         std::string k = trim(ln.substr(0, eq)), v = trim(ln.substr(eq + 1));
         if (k == "game_path") ini.gamePath = v;
         else if (k == "github_token") ini.token = v;
+        else if (k == "launcher_path") ini.launcherPath = v;
     }
     return ini;
 }
@@ -148,27 +149,44 @@ static bool doInstall(const gh::Client& client, const detect::Result& game, cons
     return true;
 }
 
-// Запуск игры через её лаунчер (Steam -> античит -> лаунчер -> запасной shipping).
-static void launchGame(const detect::Result& game) {
+// Ждём, пока игровой лаунчер поднимет процесс игры (с возможностью пропустить).
+static bool waitForGame() {
+    status("ожидание", "жду, пока лаунчер запустит игру (любая клавиша — пропустить)", theme::muted, "·");
+    int spin = 0;
+    for (int t = 0; t < 600; ++t) {
+        if (detect::processRunning(kShippingProc)) { term::write("\r"); term::clearLine(); return true; }
+        term::write("\r  " + term::fg(theme::accent) + term::spinner(spin++) + " " + term::reset()
+                    + term::fg(theme::muted) + "ожидание запуска игры..." + term::reset());
+        bool skip = false;
+        for (int i = 0; i < 10; ++i) { if (term::keyPressed()) { skip = true; break; } Sleep(100); }
+        if (skip) break;
+    }
+    term::write("\r"); term::clearLine();
+    return detect::processRunning(kShippingProc);
+}
+
+// Запуск ИГРОВОГО ЛАУНЧЕРА (не самой игры), затем ожидание запуска игры.
+static void launchGame(const detect::Result& game, const std::string& iniLauncher) {
     if (kAutoStartHelper) {
         fs::path bat = game.modsDir / cfg::kModRoot / "Tools" / "StartVehHelper.bat";
         ShellExecuteW(nullptr, L"open", bat.wstring().c_str(), nullptr,
                       bat.parent_path().wstring().c_str(), SW_HIDE);
     }
-    std::string appid = detect::steamAppId(game);
-    HINSTANCE h;
-    if (!appid.empty()) {
-        std::string url = "steam://rungameid/" + appid;
-        std::wstring w(url.begin(), url.end());
-        h = ShellExecuteW(nullptr, L"open", w.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
-    } else {
-        fs::path L = detect::launcherExe(game);
-        if (L.empty()) L = game.exePath;
-        h = ShellExecuteW(nullptr, L"open", L.wstring().c_str(), nullptr,
-                          L.parent_path().wstring().c_str(), SW_SHOWNORMAL);
+    fs::path L;
+    std::error_code ec;
+    if (!iniLauncher.empty() && fs::exists(fs::path(iniLauncher), ec)) L = fs::path(iniLauncher);
+    if (L.empty()) { status("лаунчер", "ищу лаунчер игры...", theme::muted, "·"); L = detect::findGameLauncher(game); }
+    if (L.empty()) {                       // запасные варианты
+        fs::path alt = detect::launcherExe(game);
+        L = alt.empty() ? game.exePath : alt;
     }
-    if ((INT_PTR)h > 32) status("игра", "лаунчер игры запущен", theme::ok, "✔");
-    else                 status("игра", "не удалось запустить (запусти игру вручную)", theme::warn, "!");
+    HINSTANCE h = ShellExecuteW(nullptr, L"open", L.wstring().c_str(), nullptr,
+                                L.parent_path().wstring().c_str(), SW_SHOWNORMAL);
+    if ((INT_PTR)h > 32) status("лаунчер", "лаунчер игры запущен", theme::ok, "✔");
+    else                 status("лаунчер", "не удалось запустить лаунчер игры", theme::warn, "!");
+
+    if (waitForGame()) status("игра", "игра запущена", theme::ok, "✔");
+    else               status("игра", "игра не обнаружена — продолжаю, запусти её вручную", theme::warn, "!");
 }
 
 // Резидентный heartbeat: пока крутится — чит активен. Выход по любой клавише.
@@ -267,7 +285,7 @@ int main(int argc, char** argv) {
                 state = installer::checkState(plan, game.modsDir);
             }
             rule("запуск");
-            launchGame(game);
+            launchGame(game, ini.launcherPath);
             guardLoop(game);
         } else if (c == "0" || c == "q" || c == "exit" || c == "выход") {
             break;

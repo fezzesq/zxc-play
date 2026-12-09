@@ -12,3 +12,6 @@
 ; embedded obfuscated token (tools/obf_token.py) for distribution; this plaintext
 ; line is for your own testing only — never ship launcher.ini with a real token.
 ; github_token = github_pat_xxx
+
+; Путь к игровому лаунчеру (его и запускаем, затем ждём процесс игры):
+; launcher_path = D:\hassle\HASSLE GAMES\Launcher\Hassle Launcher.exe

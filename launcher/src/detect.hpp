@@ -3,6 +3,7 @@
 // derive the UE4SS Mods directory and report whether UE4SS is present.
 #pragma once
 #include <windows.h>
+#include <tlhelp32.h>
 #include <string>
 #include <vector>
 #include <filesystem>
@@ -216,6 +217,61 @@ inline fs::path launcherExe(const Result& r) {
             if (low.size() > 4 && low.substr(low.size() - 4) == ".exe"
                 && _stricmp(fn.c_str(), cfg::kBuildExe) != 0
                 && (low.find("launch") != std::string::npos || low.find("protected") != std::string::npos))
+                return it->path();
+        }
+    }
+    return fs::path();
+}
+
+
+// Is a process with this exe name currently running?
+inline bool processRunning(const std::string& exeName) {
+    HANDLE snap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+    if (snap == INVALID_HANDLE_VALUE) return false;
+    PROCESSENTRY32W pe; pe.dwSize = sizeof(pe);
+    bool found = false;
+    if (Process32FirstW(snap, &pe)) {
+        do {
+            char name[260] = {0};
+            WideCharToMultiByte(CP_UTF8, 0, pe.szExeFile, -1, name, sizeof(name), nullptr, nullptr);
+            if (_stricmp(name, exeName.c_str()) == 0) { found = true; break; }
+        } while (Process32NextW(snap, &pe));
+    }
+    CloseHandle(snap);
+    return found;
+}
+
+// Find the game's own launcher (e.g. "Hassle Launcher.exe"): cheap search near
+// the game first (parents + a Launcher subfolder), then a drive scan fallback.
+inline fs::path findGameLauncher(const Result& r) {
+    std::error_code ec;
+    const char* names[] = { cfg::kLauncherName, "HassleLauncher.exe", "Launcher.exe" };
+    std::vector<fs::path> bases;
+    fs::path p = r.win64Dir;
+    for (int i = 0; i < 7 && !p.empty(); ++i) {
+        bases.push_back(p);
+        bases.push_back(p / "Launcher");
+        p = p.parent_path();
+    }
+    for (const auto& b : bases)
+        for (const char* n : names) {
+            fs::path f = b / n;
+            if (fs::exists(f, ec) && _stricmp(f.filename().string().c_str(), cfg::kBuildExe) != 0)
+                return f;
+        }
+    // drive scan fallback for the exact launcher name
+    DWORD mask = GetLogicalDrives();
+    for (int i = 0; i < 26; ++i) {
+        if (!(mask & (1u << i))) continue;
+        wchar_t root[4] = { (wchar_t)(L'A' + i), L':', L'\\', 0 };
+        if (GetDriveTypeW(root) != DRIVE_FIXED) continue;
+        fs::recursive_directory_iterator it(fs::path(root),
+            fs::directory_options::skip_permission_denied, ec), end;
+        for (; it != end; it.increment(ec)) {
+            if (ec) { ec.clear(); continue; }
+            if (it.depth() > 6) { it.disable_recursion_pending(); continue; }
+            if (!it->is_regular_file(ec)) continue;
+            if (_stricmp(it->path().filename().string().c_str(), cfg::kLauncherName) == 0)
                 return it->path();
         }
     }

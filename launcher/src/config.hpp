@@ -19,6 +19,8 @@ inline const char*    kTagline   = "Hassle Online loader";
 inline const char*    kBuildExe  = "HassleOnline-Win64-Shipping.exe";
 inline const unsigned kBuildSize = 0xB21D000u; // PE SizeOfImage of the verified build
 inline const char*    kModRoot   = "Tsukiyomi"; // folder name under ue4ss/Mods
+inline const char*    kLauncherName = "Hassle Launcher.exe"; // игровой лаунчер
+inline const char*    kShippingProc = "HassleOnline-Win64-Shipping.exe"; // процесс игры
 
 // ---- GitHub backend -------------------------------------------------------
 // The launcher pulls the payload and the license file from this repo via the
