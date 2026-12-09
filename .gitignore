@@ -1,0 +1,4 @@
+launcher/**/*.o
+launcher/**/*.exe
+KEYS_PLAINTEXT.txt
+*.user

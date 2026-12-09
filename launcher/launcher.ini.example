@@ -1,0 +1,14 @@
+; TsukiyomiLauncher — optional config. Rename to launcher.ini, place next to the .exe.
+; Every line is optional; CLI flags (--path, --no-launch) override these.
+
+; Force a specific game exe (skips the whole-PC scan):
+; game_path = D:\SteamLibrary\steamapps\common\Hassle Online\HassleOnline\Binaries\Win64\HassleOnline-Win64-Shipping.exe
+
+; Override the GitHub backend (defaults are baked into config.hpp):
+; gh_owner = fezzesq
+; gh_repo  = zxc-play
+
+; GitHub token for HWID registration (first activation of each key). Prefer the
+; embedded obfuscated token (tools/obf_token.py) for distribution; this plaintext
+; line is for your own testing only — never ship launcher.ini with a real token.
+; github_token = github_pat_xxx
