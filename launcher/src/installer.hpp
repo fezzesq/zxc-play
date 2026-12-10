@@ -99,7 +99,8 @@ inline void ensureEnabled(const fs::path& modsDir, const std::string& modRoot) {
 inline bool install(const Plan& plan, const fs::path& modsDir,
                     const Fetch& fetch, const Reporter& report, std::string& err) {
     fs::path modDir = modsDir / plan.modRoot;
-    backupExisting(modDir);
+    // overwrite in place (no destructive rename) so a locked/running file can't
+    // leave the mod folder missing on a partial failure
     size_t i = 0, n = plan.files.size();
     for (const auto& e : plan.files) {
         ++i;

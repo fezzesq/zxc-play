@@ -51,13 +51,39 @@ inline const unsigned char kRememberXor = 0x5A;
 // download and login for already-bound keys need no token. Generate the array
 // with tools/obf_token.py and paste it here. Empty => registration can't persist.
 inline const unsigned char kGhTokenXor = 0x7E;
-inline const unsigned char kGhTokenObf[] = { 0x19,0x17,0x0A,0x16,0x0B,0x1C,0x21,0x0E,0x1F,0x0A,0x21,0x4F,0x4F,0x3C,0x2F,0x2B,0x4D,0x3C,0x39,0x2F,0x4E,0x3A,0x38,0x38,0x15,0x27,0x29,0x0D,0x2B,0x3D,0x3C,0x08,0x33,0x21,0x1B,0x0B,0x48,0x48,0x48,0x35,0x4B,0x1A,0x2C,0x0E,0x28,0x2F,0x0C,0x2C,0x04,0x1D,0x07,0x4E,0x28,0x12,0x4D,0x07,0x2E,0x06,0x28,0x14,0x2B,0x3B,0x4B,0x1B,0x4D,0x48,0x39,0x48,0x0C,0x0D,0x17,0x32,0x2F,0x17,0x3C,0x31,0x2C,0x3B,0x30,0x2C,0x4B,0x30,0x2A,0x26,0x2F,0x12,0x12,0x1A,0x2C,0x4B,0x38,0x3C,0x46 };
-inline const size_t kGhTokenObfLen = sizeof(kGhTokenObf);
+inline const unsigned char kGhTokenObf[] = { 0 }; // REDACTED — run tools/obf_token.py locally
+inline const size_t kGhTokenObfLen = 0;
 
 // ---- Behaviour ------------------------------------------------------------
 inline const bool kAutoDeepScan   = true;  // scan the whole PC, don't ask
 inline const bool kAutoStartHelper = true; // start VehRepairHelper without asking
 inline const bool kAutoLaunchGame  = true; // launch the game without asking
+
+// ---- Selectable themes (gradient trio) ------------------------------------
+struct Theme { const char* name; RGB accent; RGB accent2; RGB petal; };
+inline const Theme kThemes[] = {
+    { "tsukiyomi", {232,121,249}, {56,189,248},  {244,114,182} },
+    { "sakura",    {244,114,182}, {251,113,133}, {251,207,232} },
+    { "cyber",     {34,211,238},  {168,85,247},  {103,232,249} },
+    { "emerald",   {52,211,153},  {16,185,129},  {110,231,183} },
+    { "gold",      {251,191,36},  {245,158,11},  {253,230,138} },
+    { "frost",     {147,197,253}, {56,189,248},  {191,219,254} },
+};
+inline const int kThemeCount = 6;
+
+// Your nickname shown animated in the splash (override with nick= in launcher.ini).
+inline const char* kNick = "CUMBOL_BLACTI";
+
+// Support handle shown in the launcher.
+inline const char* kSupport = "@CUMBOL_BLACTI";
+
+// Baked-in config so a single .exe works with no launcher.ini. Used only when the
+// matching launcher.ini key is absent AND the path exists on this machine; buyers
+// on other paths fall back to auto-detect.
+inline const char* kDefGamePath     = "D:\\hassle\\HASSLE GAMES\\Hassle Online\\HassleOnline\\Binaries\\Win64\\HassleOnline-Win64-Shipping.exe";
+inline const char* kDefLauncherPath = "D:\\hassle\\HASSLE GAMES\\Launcher\\Hassle Launcher.exe";
+inline const char* kDefModsPath     = "D:\\hassle\\HASSLE GAMES\\Hassle Online\\HassleOnline\\Binaries\\Win64\\ue4ss";
+inline const char* kDefTheme        = "tsukiyomi";
 
 // ---- Theme (truecolor) -----------------------------------------------------
 // Default "tsukiyomi" palette; mirrors the in-game accent set.

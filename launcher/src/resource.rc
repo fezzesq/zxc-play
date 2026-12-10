@@ -1,7 +1,7 @@
 // TsukiyomiLauncher/src/resource.rc
 #include "resource.h"
 
-IDI_APPICON ICON "../res/app.ico"
+IDI_APPICON ICON "../res/tsukiyomi.ico"
 IDR_APPMANIFEST 24 "../res/app.manifest"
 
 1 VERSIONINFO

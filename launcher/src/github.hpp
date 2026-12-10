@@ -36,6 +36,20 @@ struct Client {
         return "https://api.github.com/repos/" + owner + "/" + repo + "/contents/" + path;
     }
 
+    // Resolve the current commit sha of the branch, to pin a consistent snapshot.
+    bool commitSha(std::string& out, std::string& err) const {
+        std::string url = "https://api.github.com/repos/" + owner + "/" + repo + "/commits/" + (branch.empty() ? "main" : branch);
+        std::string resp; int st = 0;
+        if (!http::request("GET", url, headers(false), "", st, resp, err)) return false;
+        if (st != 200) { err = "commits status " + std::to_string(st); return false; }
+        jsonm::Value v; std::string je;
+        if (!jsonm::parse(resp, v, je)) { err = je; return false; }
+        const jsonm::Value* sh = v.find("sha");
+        if (!sh) { err = "no sha"; return false; }
+        out = sh->asStr();
+        return true;
+    }
+
     // GET a file. Returns true on HTTP 200 with decoded bytes + blob sha.
     // status is set for callers (404 => absent). Network failure returns false.
     bool getFile(const std::string& path, std::string& bytesOut,
@@ -48,10 +62,25 @@ struct Client {
         jsonm::Value v; std::string je;
         if (!jsonm::parse(resp, v, je)) { err = "github GET json: " + je; return false; }
         const jsonm::Value* c = v.find("content");
-        const jsonm::Value* s = v.find("sha");
+        const jsonm::Value* sv = v.find("sha");
+        const jsonm::Value* ev = v.find("encoding");
+        if (sv) shaOut = sv->asStr();
+        std::string enc = ev ? ev->asStr() : "base64";
+        if (enc == "none" || (c && c->asStr().empty() && !shaOut.empty())) {
+            // large file (>1MB): fetch the git blob by sha (supports up to 100MB)
+            std::string burl = "https://api.github.com/repos/" + owner + "/" + repo + "/git/blobs/" + shaOut;
+            std::string bresp; int bs = 0;
+            if (!http::request("GET", burl, headers(false), "", bs, bresp, err)) return false;
+            if (bs != 200) { err = "github blob status " + std::to_string(bs); return false; }
+            jsonm::Value bv; std::string bje;
+            if (!jsonm::parse(bresp, bv, bje)) { err = "github blob json: " + bje; return false; }
+            const jsonm::Value* bc = bv.find("content");
+            if (!bc) { err = "github blob: no content"; return false; }
+            if (!b64::decode(bc->asStr(), bytesOut)) { err = "github blob: base64 decode failed"; return false; }
+            return true;
+        }
         if (!c) { err = "github GET: no content field"; return false; }
         if (!b64::decode(c->asStr(), bytesOut)) { err = "github GET: base64 decode failed"; return false; }
-        if (s) shaOut = s->asStr();
         return true;
     }
 
