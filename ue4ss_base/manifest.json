@@ -1,0 +1,14 @@
+{
+  "files": [
+    {
+      "path": "UE4SS-settings.ini",
+      "size": 810,
+      "sha256": "53b25b81129cf95996b3c870fa001d785e1bd6904040efc356bd3b4a21faf066"
+    },
+    {
+      "path": "UE4SS.dll",
+      "size": 20711424,
+      "sha256": "5b50eff7680de1e33487d0a8dd2f0c7f4b42d4ee2da3946b52c6c2233a93de5e"
+    }
+  ]
+}
