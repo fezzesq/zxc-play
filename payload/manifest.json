@@ -128,13 +128,13 @@
     },
     {
       "path": "Scripts/cheat_core.lua",
-      "size": 169883,
-      "sha256": "7fc73f3ace79acf90130e2404ffc92eabf5dba47a237d88e34c0f2c703652176"
+      "size": 170610,
+      "sha256": "6b2f87a41d61d376c1159b0031e7a5a327e7f365a7221377eab6c439f653d93f"
     },
     {
       "path": "Scripts/main.lua",
-      "size": 199250,
-      "sha256": "8a11573feefd33d8215d31de9468d3a12d847e032b922ce8cee61e29cb53cdd4"
+      "size": 199899,
+      "sha256": "9ee52866d61bfb21723997f7a88e60ba12cba42788ac12085bf549d256bde3e6"
     },
     {
       "path": "Tools/StartVehHelper.bat",
