@@ -272,6 +272,7 @@ int main(int argc, char** argv) {
         term::write("  "); term::line(term::fg(theme::accent).append("[1]").append(term::reset()) + lbl1, theme::text);
         term::write("  "); term::line(term::fg(theme::accent).append("[2]").append(term::reset()) + " Запустить игру + активировать чит", theme::text);
         term::write("  "); term::line(term::fg(theme::accent).append("[0]").append(term::reset()) + " Выход", theme::text);
+        term::write("  "); term::line(term::fg(theme::muted).append("/reload").append(term::reset()) + " — перезагрузить чит в игре", theme::muted);
         std::string c = askLine("Выбор:", theme::accent2);
 
         if (c == "1") {
@@ -287,6 +288,12 @@ int main(int argc, char** argv) {
             rule("запуск");
             launchGame(game, ini.launcherPath);
             guardLoop(game);
+        } else if (c == "/reload" || c == "reload" || c == "/r") {
+            std::error_code ec2;
+            fs::path flag = game.modsDir / cfg::kModRoot / "reload.flag";
+            std::ofstream f(flag, std::ios::binary | std::ios::trunc);
+            if (f) { f << "1"; f.close(); status("reload", "команда отправлена — чит перезагрузится в игре", theme::ok, "✔"); }
+            else    status("reload", "не удалось записать (мод не установлен?)", theme::warn, "!");
         } else if (c == "0" || c == "q" || c == "exit" || c == "выход") {
             break;
         } else {
