@@ -8,18 +8,18 @@
   "files": [
     {
       "path": "Assets/aim_reticle.png",
-      "size": 5467,
-      "sha256": "0fde7a989e55728af5b6b129e9542d50f6a683cd7285e141e16d4ce53ccb02c6"
+      "size": 3979,
+      "sha256": "1a8403286adcf5610fe77961145f0f1ff60a914f3bafe6b94edd27948fb9015d"
     },
     {
       "path": "Assets/aim_reticle_inner.png",
-      "size": 1566,
-      "sha256": "c4a886534e780b072bda969872edb80b96ba9189a02526e3bf2e10a84e4e4b11"
+      "size": 1608,
+      "sha256": "bd762b43a03d134a1079341b19fbae9a784c23d27a8bd120288a71228dfeaf72"
     },
     {
       "path": "Assets/arrow_hud.png",
-      "size": 5480,
-      "sha256": "3d45218a461f7c05e304d900d4dd5427a2caa954486cef063285afe3ae187722"
+      "size": 1551,
+      "sha256": "3827c70b944f8ddec660f3637d2c3b87d297217fefdc59d666a45980aa11aa57"
     },
     {
       "path": "Assets/card_lens.png",
@@ -28,23 +28,13 @@
     },
     {
       "path": "Assets/esp_glow.png",
-      "size": 3813,
-      "sha256": "9b54525d8dca8cd50dc450e61da82f98d1c3fabadcbc9174073c6aa0a554eada"
-    },
-    {
-      "path": "Assets/ico_aim.png",
-      "size": 2106,
-      "sha256": "4d759c9a14eefa20ea673526607adab9c5cf937cd2266e89534d7f46f4dbf824"
-    },
-    {
-      "path": "Assets/ico_author.png",
-      "size": 2220,
-      "sha256": "7b1dead7bf5b7d0e11a6e1728c4c76bfcd31ea5cbf28b5f1065b98bd83882109"
+      "size": 1988,
+      "sha256": "f55690ad49671f6b31aafc1609bdaaab95d04d056396bbde243ec7c316e51226"
     },
     {
       "path": "Assets/ico_brand.png",
-      "size": 3461,
-      "sha256": "8a8ce1ae6e621a4718f180700731eb1922c27268cf501e214a65b48198f80502"
+      "size": 593,
+      "sha256": "4c767f47db4e8900e3ef255df6ebb30a9d3fb22acb4641c8a0ad3459e48f7ad6"
     },
     {
       "path": "Assets/ico_close.png",
@@ -53,13 +43,13 @@
     },
     {
       "path": "Assets/ico_config.png",
-      "size": 1648,
-      "sha256": "6d904f21885d5baa9fdb537663fbfcbd342efd314ab4a944bcbc864f86bfb29b"
+      "size": 1256,
+      "sha256": "a1ef3a4f65f5b19749c949a4dc3b927320c3248a4ac599162eb42c1573fdfedb"
     },
     {
       "path": "Assets/ico_glass.png",
-      "size": 1139,
-      "sha256": "50d62de72d9196f6b7dd5db918121013ec6849612682a66f332cfda8f4355cd2"
+      "size": 1354,
+      "sha256": "1e4878e1a63d52e5fa650478db65187b2b0f4087ebabbf8f3294e8a8383f0957"
     },
     {
       "path": "Assets/ico_ui.png",
@@ -67,14 +57,9 @@
       "sha256": "1800842df9515b30a6c43030c6c9b5a3ef685d20b1cb013eb1e2a032027f9f6f"
     },
     {
-      "path": "Assets/ico_vehicle.png",
-      "size": 1150,
-      "sha256": "c22ce7f909e03f0ef49284fa3efe5b48d49f6e466da149e702798c73f1f00036"
-    },
-    {
       "path": "Assets/ico_visuals.png",
-      "size": 2166,
-      "sha256": "7e824a659f8051475f1c222a86501a677c426fb72710174831d6ef54e6f395db"
+      "size": 1463,
+      "sha256": "278d7d39aeb892b39601dcbc64f32244eaa50196613632a0165cc73961194525"
     },
     {
       "path": "Assets/knob_glass.png",
@@ -88,8 +73,8 @@
     },
     {
       "path": "Assets/sheen_overlay.png",
-      "size": 38516,
-      "sha256": "d50174af78d34e7cf44fe78b378963ef93e9faf80c8c6714798cb24b1d147b19"
+      "size": 7836,
+      "sha256": "7da80493b39acad20ce96dfeb7660c77961d85a6afb4cf859082cc42baa49efa"
     },
     {
       "path": "Assets/sidebar_lens.png",
@@ -97,39 +82,34 @@
       "sha256": "d0c467354b0f642bd5b651a7dc43faef3cf0dbb4b43ad07df2958647b1967b89"
     },
     {
-      "path": "Assets/tg_avatar.png",
-      "size": 49791,
-      "sha256": "c4817d70b319e8d43060f93a0505d0195d491f89195c41814d3df649f9a6e4e7"
-    },
-    {
       "path": "Assets/theme_cyber.png",
-      "size": 269362,
-      "sha256": "e2c3516eb6c59e1f3668b43f9550a5a91e07d69f569ec8de9de8a8c64805e8aa"
+      "size": 46267,
+      "sha256": "6df78b2493ce05d8d6f2e428ace38c58ecc087d2ffb310b2af20b59483725b01"
     },
     {
       "path": "Assets/theme_emerald.png",
-      "size": 229713,
-      "sha256": "14c8dbb57e1f612b946c8c8725d2800a26d6f87b39e0a32a72542f3d06186292"
+      "size": 22816,
+      "sha256": "45634d212d1f6caf1bd9dcbb303acb73c6fdf269eb7ba0b752aa79e77122b6ec"
     },
     {
       "path": "Assets/theme_frost.png",
-      "size": 262929,
-      "sha256": "1886ef9a18c7a788f92df93094acf539deaae2699e96c6b5eaf0dea7f90f7f5d"
+      "size": 46297,
+      "sha256": "e1b8fd1f066b4449c4ffc9bc34c1e642b3c65bf3fd1b7f77e5b11c9c6a219152"
     },
     {
       "path": "Assets/theme_gold.png",
-      "size": 220522,
-      "sha256": "8cbd4f189ba7d6b24f36194b3f2baab035e934c7b8d223ac694f01658d0eb1f3"
+      "size": 33183,
+      "sha256": "81a5bb709e6b38e03a0134e249fbe65886e05719111418188a5040deb1633764"
     },
     {
       "path": "Assets/theme_sakura.png",
-      "size": 244057,
-      "sha256": "af714303648a5daa3944726c7aff2dc936f0eaa145423c2bec6b8b29cbca4a23"
+      "size": 50194,
+      "sha256": "95e0d063107c4dc3e8ea3d2be3d8074ac9bf31b0c567ef3ac4931f26fa555e7a"
     },
     {
       "path": "Assets/theme_tsukiyomi.png",
-      "size": 243948,
-      "sha256": "67d1c91de81fcea39a6f2498097fe3a902fcd07b54311413e45dd61681f3ea70"
+      "size": 55213,
+      "sha256": "a70292ddf5c59a4dfdbd31237a82825a30f7e041145f11bbb9ecf3d6007211ed"
     },
     {
       "path": "Assets/window_lens.png",
@@ -142,24 +122,19 @@
       "sha256": "1c09182457add04de213edde28120a4b675c64f3fc84b49e66a30f02b21a396d"
     },
     {
-      "path": "Configs/index.txt",
-      "size": 0,
-      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
-    },
-    {
       "path": "README.md",
-      "size": 1413,
-      "sha256": "f7c677b5f916fe4115be40dc4acf87ce4c09620b98cdd877fdaf7c5e017c7416"
+      "size": 1147,
+      "sha256": "38f4055a2e0dfc249272cacc7b5372a61ab7e851736591a6d2961aea944e3ad3"
     },
     {
       "path": "Scripts/cheat_core.lua",
-      "size": 160610,
-      "sha256": "41aa9fba8596e16f27952906ba46432c7e60905ce8f25232e90dcddc06bf6fd6"
+      "size": 170524,
+      "sha256": "c6b20bbe6e3a9c15dd73e838152450369c477cf558c2602c3bfa6a900572d8ce"
     },
     {
       "path": "Scripts/main.lua",
-      "size": 217989,
-      "sha256": "86404b684d562da9d470c61c8b198ba3a67333b23bd748453e9db83b7eff6eb1"
+      "size": 194444,
+      "sha256": "50846a5a18409a877de41c6597073a1cf80c5d7a90ef88c4321456b4b47db6e4"
     },
     {
       "path": "Tools/StartVehHelper.bat",
