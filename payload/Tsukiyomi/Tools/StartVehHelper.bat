@@ -6,7 +6,7 @@ set "TOOLS_DIR=%~dp0"
 for %%I in ("%TOOLS_DIR%..") do set "MOD_DIR=%%~fI"
 set "EXE=%TOOLS_DIR%VehRepairHelper.exe"
 set "SRC=%TOOLS_DIR%VehRepairHelper.cs"
-set "STAMP=%TOOLS_DIR%helper_v7.stamp"
+set "STAMP=%TOOLS_DIR%helper_v8.stamp"
 set "LOG=%TOOLS_DIR%veh_helper.log"
 set "CSC=%SystemRoot%\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
 
@@ -24,10 +24,10 @@ if exist "%MOD_DIR%\veh_res.txt" del /f /q "%MOD_DIR%\veh_res.txt" >nul 2>&1
 if exist "%EXE%" del /f /q "%EXE%" >nul 2>&1
 if exist "%EXE%" goto :exe_locked
 
-echo [tsukiyomi] Compiling VehRepairHelper.exe x64 v7...
+echo [tsukiyomi] Compiling VehRepairHelper.exe x64 v8...
 "%CSC%" /nologo /platform:x64 /target:winexe /codepage:65001 /optimize+ /out:"%EXE%" "%SRC%"
 if errorlevel 1 goto :compile_err
-echo v7>"%STAMP%"
+echo v8>"%STAMP%"
 
 :run_exe
 if exist "%MOD_DIR%\veh_cmd.txt" del /f /q "%MOD_DIR%\veh_cmd.txt" >nul 2>&1

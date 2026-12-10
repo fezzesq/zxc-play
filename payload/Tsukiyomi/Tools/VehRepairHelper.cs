@@ -9,6 +9,8 @@ using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading;
+using System.Security.Cryptography;
+using Microsoft.Win32;
 
 namespace TsukiyomiVehHelper
 {
@@ -18,6 +20,8 @@ namespace TsukiyomiVehHelper
         public const uint PROCESS_VM_WRITE = 0x0020;
         public const uint PROCESS_VM_OPERATION = 0x0008;
         public const uint PROCESS_QUERY_INFORMATION = 0x0400;
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+        public static extern bool GetVolumeInformationW(string rootPathName, System.Text.StringBuilder volumeNameBuffer, uint volumeNameSize, out uint volumeSerialNumber, out uint maxComponentLength, out uint fileSystemFlags, System.Text.StringBuilder fileSystemNameBuffer, uint fileSystemNameSize);
         public const uint STILL_ACTIVE = 259;
 
         public const uint MEM_COMMIT = 0x1000;
@@ -594,13 +598,45 @@ namespace TsukiyomiVehHelper
         }
 
         [STAThread]
+        private static string ComputeHwid()
+        {
+            string mg = "";
+            try
+            {
+                using (RegistryKey k = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64).OpenSubKey("SOFTWARE\\Microsoft\\Cryptography"))
+                {
+                    if (k != null) { object v = k.GetValue("MachineGuid"); if (v != null) mg = v.ToString(); }
+                }
+            }
+            catch { }
+            uint serial = 0;
+            try
+            {
+                string win = Environment.GetEnvironmentVariable("SystemRoot");
+                if (string.IsNullOrEmpty(win)) win = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
+                string root = Path.GetPathRoot(win);
+                uint a, b, c;
+                Native.GetVolumeInformationW(root, null, 0, out serial, out a, out b, null, 0);
+            }
+            catch { }
+            string seed = mg + "|" + serial.ToString("X8");
+            using (SHA256 sha = SHA256.Create())
+            {
+                byte[] h = sha.ComputeHash(Encoding.ASCII.GetBytes(seed));
+                StringBuilder sb = new StringBuilder();
+                for (int i = 0; i < 8; i++) sb.Append(h[i].ToString("x2"));
+                string up = sb.ToString().ToUpperInvariant();
+                return up.Substring(0, 4) + "-" + up.Substring(4, 4) + "-" + up.Substring(8, 4) + "-" + up.Substring(12, 4);
+            }
+        }
+
         public static int Main(string[] args)
         {
             try { Console.OutputEncoding = Utf8NoBom; } catch { }
             try
             {
                 bool createdNew;
-                using (Mutex singleInst = new Mutex(true, "Local\\TsukiyomiVehRepairHelper_v7", out createdNew))
+                using (Mutex singleInst = new Mutex(true, "Local\\TsukiyomiVehRepairHelper_v8", out createdNew))
                 {
                     if (!createdNew)
                     {
@@ -624,7 +660,8 @@ namespace TsukiyomiVehHelper
                     try { if (File.Exists(CmdPath)) File.Delete(CmdPath); } catch { }
                     try { if (File.Exists(ResPath)) File.Delete(ResPath); } catch { }
 
-                    Log("Ready (v7). ModDir = " + ModDir);
+                    Log("Ready (v8). ModDir = " + ModDir);
+                    try { File.WriteAllText(Path.Combine(ModDir, "veh_helper.hwid"), ComputeHwid(), Utf8NoBom); } catch { }
                     Log("Searching for HassleOnline game process (with UE4SS.dll)...");
                     RunLoop();
                     try { if (File.Exists(AlivePath)) File.Delete(AlivePath); } catch { }
