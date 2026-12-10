@@ -9,7 +9,7 @@ if errorlevel 1 goto :err
 echo [tsukiyomi] compiling launcher (C++20, x64)...
 cl /nologo /std:c++20 /utf-8 /O2 /EHsc /DUNICODE /D_UNICODE /D_CRT_SECURE_NO_WARNINGS ^
    /Isrc src\main.cpp src\resource.res ^
-   /Fe:%OUT% /link winhttp.lib advapi32.lib shell32.lib
+   /Fe:%OUT% /link winhttp.lib advapi32.lib shell32.lib user32.lib
 if errorlevel 1 goto :err
 echo [tsukiyomi] built %OUT%
 echo [tsukiyomi] ship %OUT% next to the "payload" folder (offline install),

@@ -115,7 +115,13 @@ static void splash() {
         term::line(big[i], term::mix(gAcc, gAcc2, n > 1 ? (double)i / (n - 1) : 0.0), true);
     term::write("  ");
     term::typewrite(std::string(kTagline) + "  ·  " + kOwner, theme::muted, 6);
-    term::write("  "); term::line(std::string("Поддержка / Support: ") + cfg::kSupport + "  (Telegram)", gAcc2);
+    term::write("  "); term::line(std::string("Поддержка: ") + cfg::kSupport + "  (Telegram)", gAcc2);
+    int cols = 100, rows = 30;
+    term::getSize(cols, rows);
+    if (cols >= 100) {
+        icon::animate(71, 2, 14, 24);
+        term::gotoxy(1, 13);
+    }
     term::write("\n");
 }
 
@@ -459,7 +465,7 @@ int main(int argc, char** argv) {
         } else if (c == "0" || c == "q" || c == "exit" || c == "выход") {
             break;
         } else {
-            status("меню", "введи 1, 2 или 0", theme::muted, "·");
+            status("меню", "введи 1-4 или 0", theme::muted, "·");
         }
     }
 

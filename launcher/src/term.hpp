@@ -10,6 +10,9 @@
 #include <cstdlib>
 #include <ctime>
 #include "config.hpp"
+#ifdef _MSC_VER
+#pragma comment(lib, "user32.lib")
+#endif
 
 namespace term {
 
@@ -22,6 +25,13 @@ inline bool enable() {
     SetConsoleOutputCP(CP_UTF8);
     SetConsoleCP(CP_UTF8);
     SetConsoleTitleW(cfg::kWindowTitle);
+    if (HWND hwnd = GetConsoleWindow()) {
+        HINSTANCE hInst = GetModuleHandleW(nullptr);
+        HICON hSmall = (HICON)LoadImageW(hInst, MAKEINTRESOURCEW(101), IMAGE_ICON, 16, 16, LR_DEFAULTCOLOR);
+        HICON hBig   = (HICON)LoadImageW(hInst, MAKEINTRESOURCEW(101), IMAGE_ICON, 32, 32, LR_DEFAULTCOLOR);
+        if (hSmall) SendMessageW(hwnd, WM_SETICON, ICON_SMALL, (LPARAM)hSmall);
+        if (hBig)   SendMessageW(hwnd, WM_SETICON, ICON_BIG,   (LPARAM)hBig);
+    }
     HANDLE h = hOut();
     if (h == INVALID_HANDLE_VALUE) return false;
     DWORD mode = 0;

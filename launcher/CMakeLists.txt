@@ -18,4 +18,4 @@ if (MSVC)
 endif()
 
 # WinHTTP + registry.
-target_link_libraries(TsukiyomiLauncher PRIVATE winhttp advapi32 shell32)
+target_link_libraries(TsukiyomiLauncher PRIVATE winhttp advapi32 shell32 user32)
