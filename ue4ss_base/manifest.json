@@ -2,13 +2,27 @@
   "files": [
     {
       "path": "UE4SS-settings.ini",
+      "dest": "ue4ss",
       "size": 810,
       "sha256": "53b25b81129cf95996b3c870fa001d785e1bd6904040efc356bd3b4a21faf066"
     },
     {
       "path": "UE4SS.dll",
+      "dest": "ue4ss",
       "size": 20711424,
       "sha256": "5b50eff7680de1e33487d0a8dd2f0c7f4b42d4ee2da3946b52c6c2233a93de5e"
+    },
+    {
+      "path": "dwmapi.dll",
+      "dest": "win64",
+      "size": 279552,
+      "sha256": "ee1d0722c8f9be01a56ac6cb9d87f11b2ce7f404971ff1b4685144b4ace3df94"
+    },
+    {
+      "path": "version.dll",
+      "dest": "win64",
+      "size": 33280,
+      "sha256": "8e69a7b9c1858bf49b1ec2669ada704433980351e3737857d23e3c89d921f824"
     }
   ]
 }
