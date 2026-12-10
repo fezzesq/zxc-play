@@ -1,94 +1,93 @@
-__tsG_c=(function() local c=setmetatable({},{__mode="v"}) local b,h,cc,t=string.byte,string.char,table.concat,0 return function(s) local r=c[s] if r then return r end local o={} for i=1,#s do o[i]=h((b(s,i)-((21+i*32)%256))%256) end r=cc(o) c[s]=r return r end end)()
 -- Tsukiyomi/Scripts/cheat_core.lua
 -- Hassle Online · @CUMBOL_BLACTI
 
-local _0x0001 = {}
+local Core = {}
 
 -- Проверенные нативные смещения для текущего билда Hassle Online
-_0x0001.OFFSETS = {
-    build_exe     = (__tsG_c("\125\182\232\8\33\58\68\131\161\190\227\250\226\44\94\131\107\137\162\232\29\62\101\133\158\195\220\195\26\77\90")),
+Core.OFFSETS = {
+    build_exe     = "HassleOnline-Win64-Shipping.exe",
     build_size    = 0xB21D000,
-    veh_hp_root   = (__tsG_c("\139\186\221\254\24\65\90")),
+    veh_hp_root   = "Vehicle",
     veh_hp_offset = 0x55C, -- verified float32 (0..1000), runtime VA = Vehicle + 0x55C
 }
 
-local _0x0002 = math.huge
-local _0x0003 = math.atan2 or math.atan
-local _0x0004, _0x0005, _0x0006, _0x0007, _0x0008, _0x0009, _0x000a = math.abs, math.floor, math.min, math.max, math.sqrt, math.sin, math.cos
+local HUGE = math.huge
+local atan2 = math.atan2 or math.atan
+local abs, floor, min, max, sqrt, sin, cos = math.abs, math.floor, math.min, math.max, math.sqrt, math.sin, math.cos
 
-local function _0x000b(_0x000c, _0x000d) return _0x0008(_0x000c * _0x000c + _0x000d * _0x000d) end
-local function _0x000e(_0x000f) return type(_0x000f) == (__tsG_c("\163\202\226\247\26\71")) and _0x000f == _0x000f and _0x000f ~= _0x0002 and _0x000f ~= -_0x0002 end
-local function _0x0010(_0x0011, _0x0012, _0x0013) return _0x0011 < _0x0012 and _0x0012 or (_0x0011 > _0x0013 and _0x0013 or _0x0011) end
-local function _0x0014(_0x0015, _0x0016, _0x0017) return _0x0015 + (_0x0016 - _0x0015) * _0x0017 end
-local function _0x0018(_0x0019) return ((_0x0019 + 180.0) % 360.0) - 180.0 end
+local function hypot(a, b) return sqrt(a * a + b * b) end
+local function isFinite(n) return type(n) == "number" and n == n and n ~= HUGE and n ~= -HUGE end
+local function clamp(v, a, b) return v < a and a or (v > b and b or v) end
+local function lerp(a, b, t) return a + (b - a) * t end
+local function normAngleDeg(a) return ((a + 180.0) % 360.0) - 180.0 end
 
-local function _0x001a(_0x001b)
-    _0x001b = _0x0010(_0x001b, 0.0, 1.0)
-    if _0x001b <= 0.04045 then return _0x001b / 12.92 end
-    return ((_0x001b + 0.055) / 1.055) ^ 2.4
+local function srgbChan(c)
+    c = clamp(c, 0.0, 1.0)
+    if c <= 0.04045 then return c / 12.92 end
+    return ((c + 0.055) / 1.055) ^ 2.4
 end
 
-local function _0x001c(_0x001d, _0x001e)
-    local _0x001f = tonumber(_0x001d:sub(1, 2), 16) or 255
-    local _0x0020 = tonumber(_0x001d:sub(3, 4), 16) or 255
-    local _0x0021 = tonumber(_0x001d:sub(5, 6), 16) or 255
+local function hexLinear(hex, a)
+    local r = tonumber(hex:sub(1, 2), 16) or 255
+    local g = tonumber(hex:sub(3, 4), 16) or 255
+    local b = tonumber(hex:sub(5, 6), 16) or 255
     return {
-        R = _0x001a(_0x001f / 255.0),
-        G = _0x001a(_0x0020 / 255.0),
-        B = _0x001a(_0x0021 / 255.0),
-        A = _0x001e == nil and 1.0 or _0x001e,
+        R = srgbChan(r / 255.0),
+        G = srgbChan(g / 255.0),
+        B = srgbChan(b / 255.0),
+        A = a == nil and 1.0 or a,
     }
 end
 
-local function _0x0022(_0x0023, _0x0024, _0x0025, _0x0026)
-    _0x0025 = _0x0010(_0x0025, 0.0, 1.0)
+local function mixLin(c1, c2, t, a)
+    t = clamp(t, 0.0, 1.0)
     return {
-        R = _0x0023.R + (_0x0024.R - _0x0023.R) * _0x0025,
-        G = _0x0023.G + (_0x0024.G - _0x0023.G) * _0x0025,
-        B = _0x0023.B + (_0x0024.B - _0x0023.B) * _0x0025,
-        A = _0x0026 ~= nil and _0x0026 or (_0x0023.A + (_0x0024.A - _0x0023.A) * _0x0025),
+        R = c1.R + (c2.R - c1.R) * t,
+        G = c1.G + (c2.G - c1.G) * t,
+        B = c1.B + (c2.B - c1.B) * t,
+        A = a ~= nil and a or (c1.A + (c2.A - c1.A) * t),
     }
 end
 
-local function _0x0027(_0x0028, _0x0029)
-    return { R = _0x0028.R, G = _0x0028.G, B = _0x0028.B, A = _0x0029 }
+local function withAlpha(c, a)
+    return { R = c.R, G = c.G, B = c.B, A = a }
 end
 
-local _0x002a = {
-    hpHigh  = _0x001c((__tsG_c("\104\137\185\200\238\14")), 1.0),
-    hpMid   = _0x001c((__tsG_c("\123\151\183\219\231\9")), 1.0),
-    hpLow   = _0x001c((__tsG_c("\123\137\168\219\234\26")), 1.0),
-    armour  = _0x001c((__tsG_c("\104\141\183\217\251\13")), 1.0),
-    pillBg  = _0x001c((__tsG_c("\101\140\165\214\230\5")), 0.80),
-    barBg   = _0x001c((__tsG_c("\101\138\165\204\229\23")), 0.86),
+local COL = {
+    hpHigh  = hexLinear("34D399", 1.0),
+    hpMid   = hexLinear("FBBF24", 1.0),
+    hpLow   = hexLinear("F43F5E", 1.0),
+    armour  = hexLinear("38BDF8", 1.0),
+    pillBg  = hexLinear("070A10", 0.80),
+    barBg   = hexLinear("05070B", 0.86),
     shadow  = { R = 0.0, G = 0.0, B = 0.0, A = 0.78 },
     white   = { R = 1.0, G = 1.0, B = 1.0, A = 1.0 },
     clear   = { R = 0.0, G = 0.0, B = 0.0, A = 0.0 },
-    darkBg  = _0x001c((__tsG_c("\101\151\165\219\230\12")), 1.0),
-    text    = _0x001c((__tsG_c("\123\141\187\214\251\27")), 1.0),
-    muted   = _0x001c((__tsG_c("\118\141\183\202\248\24")), 1.0),
-    toastBg = _0x001c((__tsG_c("\101\142\165\216\230\8")), 0.88),
+    darkBg  = hexLinear("0B0F17", 1.0),
+    text    = hexLinear("F8FAFF", 1.0),
+    muted   = hexLinear("A8B5CC", 1.0),
+    toastBg = hexLinear("090C13", 0.88),
 }
 
-local function _0x002b(_0x002c, _0x002d)
-    local _0x002e = _0x0010((_0x002c or 100.0) / 100.0, 0.0, 1.0)
-    if _0x002e < 0.5 then return _0x0022(_0x002a.hpLow, _0x002a.hpMid, _0x002e * 2.0, _0x002d) end
-    return _0x0022(_0x002a.hpMid, _0x002a.hpHigh, (_0x002e - 0.5) * 2.0, _0x002d)
+local function hpLinear(hp, a)
+    local t = clamp((hp or 100.0) / 100.0, 0.0, 1.0)
+    if t < 0.5 then return mixLin(COL.hpLow, COL.hpMid, t * 2.0, a) end
+    return mixLin(COL.hpMid, COL.hpHigh, (t - 0.5) * 2.0, a)
 end
 
-local _0x002f  = 36
-local _0x0030 = 12
-local _0x0031 = 24.0
-local _0x0032   = 128.0
+local MAX_SLOTS  = 36
+local MAX_ARROWS = 12
+local GLOW_SLICE_PX = 24.0
+local GLOW_TEX_SZ   = 128.0
 
-local _0x0033 = setmetatable({}, { __mode = (__tsG_c("\160")) })
-local _0x0034    = setmetatable({}, { __mode = (__tsG_c("\160")) })
-local _0x0035    = setmetatable({}, { __mode = (__tsG_c("\160")) })
-local _0x0036  = setmetatable({}, { __mode = (__tsG_c("\160")) })
-local _0x0037  = setmetatable({}, { __mode = (__tsG_c("\160")) })
-local _0x0038  = setmetatable({}, { __mode = (__tsG_c("\160")) })
+local roundedCache = setmetatable({}, { __mode = "k" })
+local rectCache    = setmetatable({}, { __mode = "k" })
+local visCacheW    = setmetatable({}, { __mode = "k" })
+local colorCacheW  = setmetatable({}, { __mode = "k" })
+local angleCacheW  = setmetatable({}, { __mode = "k" })
+local scaleCacheW  = setmetatable({}, { __mode = "k" })
 
-local _0x0039 = {
+local R = {
     hud = nil,
     canvas = nil,
     slots = {},
@@ -104,9 +103,9 @@ local _0x0039 = {
     retLine  = nil, retLineSlot  = nil,
 
     wmRoot = nil, wmSlot = nil, wmText = nil, wmDot = nil,
-    lastWmStr = (__tsG_c("")), lastWmPos = 0,
+    lastWmStr = "", lastWmPos = 0,
     toastRoot = nil, toastSlot = nil, toastDot = nil, toastText = nil,
-    toastStr = (__tsG_c("")), toastEnd = 0.0, toastAlpha = 0.0, toastCol = nil,
+    toastStr = "", toastEnd = 0.0, toastAlpha = 0.0, toastCol = nil,
 
     cachedPeds     = {},
     metaByAddr     = {},
@@ -152,6 +151,11 @@ local _0x0039 = {
     aimPrevPitch    = nil,
     aimPrevSentX    = 0.0,
     aimPrevSentY    = 0.0,
+    aimVelX         = 0.0,
+    aimVelY         = 0.0,
+    hitboxPed       = nil,
+    hitboxAddr      = nil,
+    hitboxOrig      = nil,
     aimNoMoveTicks  = 0,
     aimUseMakeVal   = false,
     aimForceDirect  = false,
@@ -179,255 +183,255 @@ local _0x0039 = {
     vehOrigPartTf    = {},
     vehHelperPending = false,
     vehHelperPollT   = 0.0,
-    vehHelperStatus  = { alive = false, attached = false, accessDenied = false, isV6 = false, hpCount = 0, scanStep = 0, offsetStr = (__tsG_c("\139\186\221\254\24\65\90\64\101\205\170\202\248\15\91\72\103")), lastCheck = -10.0 },
+    vehHelperStatus  = { alive = false, attached = false, accessDenied = false, isV6 = false, hpCount = 0, scanStep = 0, offsetStr = "Vehicle+0x55C:f32", lastCheck = -10.0 },
 }
 
-local function _0x003a(_0x003b)
-    if _0x003b == nil then return false end
-    local _0x003c, _0x003d = pcall(function() return _0x003b:IsValid() end)
-    return _0x003c and _0x003d == true
+local function valid(o)
+    if o == nil then return false end
+    local ok, res = pcall(function() return o:IsValid() end)
+    return ok and res == true
 end
 
-local function _0x003e(_0x003f)
-    local _0x0040, _0x0041 = pcall(function() return _0x003f:GetFullName() end)
-    return _0x0040 and type(_0x0041) == (__tsG_c("\168\201\231\254\35\60")) and _0x0041:find((__tsG_c("\121\186\219\246\42\65\105\116\148")), 1, true) ~= nil
+local function isDefaultObj(o)
+    local ok, s = pcall(function() return o:GetFullName() end)
+    return ok and type(s) == "string" and s:find("Default__", 1, true) ~= nil
 end
 
-local function _0x0042(_0x0043, _0x0044)
-    local _0x0045 = _0x0039.cachedSingletons[_0x0043]
-    if _0x003a(_0x0045) then return _0x0045 end
-    local _0x0046 = _0x0044 or (os and os.clock and os.clock() or 0.0)
-    local _0x0047 = _0x0039.singletonRetry[_0x0043] or -20.0
-    if (_0x0046 - _0x0047) < 8.0 then return nil end
-    _0x0039.singletonRetry[_0x0043] = _0x0046
+local function findLiveObject(className, now)
+    local cached = R.cachedSingletons[className]
+    if valid(cached) then return cached end
+    local t = now or (os and os.clock and os.clock() or 0.0)
+    local lastTry = R.singletonRetry[className] or -20.0
+    if (t - lastTry) < 8.0 then return nil end
+    R.singletonRetry[className] = t
 
-    local _0x0048, _0x0049 = pcall(FindAllOf, _0x0043)
-    if _0x0048 and type(_0x0049) == (__tsG_c("\169\182\215\1\26")) then
-        for _0x004a = 1, #_0x0049 do
-            local _0x004b = _0x0049[_0x004a]
-            if _0x003a(_0x004b) and not _0x003e(_0x004b) then
-                _0x0039.cachedSingletons[_0x0043] = _0x004b
-                return _0x004b
+    local ok, list = pcall(FindAllOf, className)
+    if ok and type(list) == "table" then
+        for i = 1, #list do
+            local obj = list[i]
+            if valid(obj) and not isDefaultObj(obj) then
+                R.cachedSingletons[className] = obj
+                return obj
             end
         end
     end
-    _0x0039.cachedSingletons[_0x0043] = nil
+    R.cachedSingletons[className] = nil
     return nil
 end
 
-local function _0x004c()
-    if _0x0039.defaultPedAddr ~= nil then return _0x0039.defaultPedAddr end
-    local _0x004d = StaticFindObject((__tsG_c("\100\168\216\7\30\69\105\68\125\182\232\8\33\58\68\131\161\190\227\250\227\25\90\123\150\202\225\9\20\52\69\122\153")))
-    if _0x003a(_0x004d) then
-        local _0x004e, _0x004f = pcall(function() return _0x004d:GetAddress() end)
-        if _0x004e and _0x004f and _0x004f ~= 0 then _0x0039.defaultPedAddr = _0x004f; return _0x004f end
+local function getDefaultPedAddr()
+    if R.defaultPedAddr ~= nil then return R.defaultPedAddr end
+    local def = StaticFindObject("/Script/HassleOnline.Default__Ped")
+    if valid(def) then
+        local ok, a = pcall(function() return def:GetAddress() end)
+        if ok and a and a ~= 0 then R.defaultPedAddr = a; return a end
     end
-    _0x0039.defaultPedAddr = 0
+    R.defaultPedAddr = 0
     return 0
 end
 
-local function _0x0050(_0x0051)
-    if type(_0x0051) == (__tsG_c("\168\201\231\254\35\60")) then return _0x0051 end
-    if _0x0051 ~= nil then
-        local _0x0052, _0x0053 = pcall(function() return _0x0051:ToString() end)
-        if _0x0052 and type(_0x0053) == (__tsG_c("\168\201\231\254\35\60")) then return _0x0053 end
+local function readFString(v)
+    if type(v) == "string" then return v end
+    if v ~= nil then
+        local ok, s = pcall(function() return v:ToString() end)
+        if ok and type(s) == "string" then return s end
     end
     return nil
 end
 
-local function _0x0054(_0x0055, _0x0056, _0x0057)
-    return _0x0004((_0x0055 or 0) - (_0x0056 or 0)) < (_0x0057 or 0.004)
+local function near(a, b, eps)
+    return abs((a or 0) - (b or 0)) < (eps or 0.004)
 end
 
-local function _0x0058(_0x0059, _0x005a)
-    if not _0x003a(_0x0059) then return end
-    if _0x0035[_0x0059] == _0x005a then return end
-    _0x0035[_0x0059] = _0x005a
-    pcall(function() _0x0059:SetVisibility(_0x005a) end)
+local function setVis(w, v)
+    if not valid(w) then return end
+    if visCacheW[w] == v then return end
+    visCacheW[w] = v
+    pcall(function() w:SetVisibility(v) end)
 end
 
-local function _0x005b(_0x005c, _0x005d, _0x005e, _0x005f, _0x0060)
-    if not _0x003a(_0x005c) then return end
-    if not (_0x000e(_0x005d) and _0x000e(_0x005e)) then return end
-    if _0x005f ~= nil and (not _0x000e(_0x005f) or _0x005f <= 0.0) then return end
-    if _0x0060 ~= nil and (not _0x000e(_0x0060) or _0x0060 <= 0.0) then return end
-    local _0x0061 = _0x0034[_0x005c]
-    if _0x0061 and _0x0004(_0x0061[1] - _0x005d) < 0.12 and _0x0004(_0x0061[2] - _0x005e) < 0.12
-        and ((_0x005f == nil and _0x0061[3] == nil) or (_0x005f and _0x0061[3] and _0x0004(_0x0061[3] - _0x005f) < 0.12))
-        and ((_0x0060 == nil and _0x0061[4] == nil) or (_0x0060 and _0x0061[4] and _0x0004(_0x0061[4] - _0x0060) < 0.12))
+local function setRect(slot, x, y, w, h)
+    if not valid(slot) then return end
+    if not (isFinite(x) and isFinite(y)) then return end
+    if w ~= nil and (not isFinite(w) or w <= 0.0) then return end
+    if h ~= nil and (not isFinite(h) or h <= 0.0) then return end
+    local c = rectCache[slot]
+    if c and abs(c[1] - x) < 0.12 and abs(c[2] - y) < 0.12
+        and ((w == nil and c[3] == nil) or (w and c[3] and abs(c[3] - w) < 0.12))
+        and ((h == nil and c[4] == nil) or (h and c[4] and abs(c[4] - h) < 0.12))
     then return end
     pcall(function()
-        _0x005c:SetPosition({ X = _0x005d, Y = _0x005e })
-        if _0x005f and _0x0060 then _0x005c:SetSize({ X = _0x005f, Y = _0x0060 }) end
+        slot:SetPosition({ X = x, Y = y })
+        if w and h then slot:SetSize({ X = w, Y = h }) end
     end)
-    if not _0x0061 then _0x0061 = {}; _0x0034[_0x005c] = _0x0061 end
-    _0x0061[1], _0x0061[2], _0x0061[3], _0x0061[4] = _0x005d, _0x005e, _0x005f, _0x0060
+    if not c then c = {}; rectCache[slot] = c end
+    c[1], c[2], c[3], c[4] = x, y, w, h
 end
 
-local function _0x0062(_0x0063, _0x0064)
-    if not _0x003a(_0x0063) or not _0x000e(_0x0064) then return end
-    local _0x0065 = _0x0038[_0x0063]
-    if _0x0065 and _0x0004(_0x0065 - _0x0064) < 0.015 then return end
-    _0x0038[_0x0063] = _0x0064
-    pcall(function() _0x0063:SetRenderScale({ X = _0x0064, Y = _0x0064 }) end)
+local function setScale(w, s)
+    if not valid(w) or not isFinite(s) then return end
+    local prev = scaleCacheW[w]
+    if prev and abs(prev - s) < 0.015 then return end
+    scaleCacheW[w] = s
+    pcall(function() w:SetRenderScale({ X = s, Y = s }) end)
 end
 
-local function _0x0066(_0x0067, _0x0068)
-    if not _0x003a(_0x0067) or not _0x0068 then return end
-    local _0x0069 = _0x0036[_0x0067]
-    if _0x0069 and _0x0054(_0x0069[1], _0x0068.R) and _0x0054(_0x0069[2], _0x0068.G) and _0x0054(_0x0069[3], _0x0068.B) and _0x0054(_0x0069[4], _0x0068.A) then return end
-    pcall(function() _0x0067:SetBrushColor(_0x0068) end)
-    if not _0x0069 then _0x0069 = {}; _0x0036[_0x0067] = _0x0069 end
-    _0x0069[1], _0x0069[2], _0x0069[3], _0x0069[4] = _0x0068.R, _0x0068.G, _0x0068.B, _0x0068.A
+local function setColor(b, col)
+    if not valid(b) or not col then return end
+    local c = colorCacheW[b]
+    if c and near(c[1], col.R) and near(c[2], col.G) and near(c[3], col.B) and near(c[4], col.A) then return end
+    pcall(function() b:SetBrushColor(col) end)
+    if not c then c = {}; colorCacheW[b] = c end
+    c[1], c[2], c[3], c[4] = col.R, col.G, col.B, col.A
 end
 
-local function _0x006a(_0x006b, _0x006c)
-    if not _0x003a(_0x006b) or not _0x006c then return end
-    local _0x006d = _0x0036[_0x006b]
-    if _0x006d and _0x0054(_0x006d[1], _0x006c.R) and _0x0054(_0x006d[2], _0x006c.G) and _0x0054(_0x006d[3], _0x006c.B) and _0x0054(_0x006d[4], _0x006c.A) then return end
-    pcall(function() _0x006b:SetColorAndOpacity(_0x006c) end)
-    if not _0x006d then _0x006d = {}; _0x0036[_0x006b] = _0x006d end
-    _0x006d[1], _0x006d[2], _0x006d[3], _0x006d[4] = _0x006c.R, _0x006c.G, _0x006c.B, _0x006c.A
+local function setImgColor(img, col)
+    if not valid(img) or not col then return end
+    local c = colorCacheW[img]
+    if c and near(c[1], col.R) and near(c[2], col.G) and near(c[3], col.B) and near(c[4], col.A) then return end
+    pcall(function() img:SetColorAndOpacity(col) end)
+    if not c then c = {}; colorCacheW[img] = c end
+    c[1], c[2], c[3], c[4] = col.R, col.G, col.B, col.A
 end
 
-local function _0x006e(_0x006f, _0x0070)
-    if not _0x003a(_0x006f) or not _0x000e(_0x0070) then return end
-    local _0x0071 = _0x0037[_0x006f]
-    if _0x0071 and _0x0004(_0x0071 - _0x0070) < 0.25 then return end
-    _0x0037[_0x006f] = _0x0070
-    pcall(function() _0x006f:SetRenderTransformAngle(_0x0070) end)
+local function setAngle(w, deg)
+    if not valid(w) or not isFinite(deg) then return end
+    local prev = angleCacheW[w]
+    if prev and abs(prev - deg) < 0.25 then return end
+    angleCacheW[w] = deg
+    pcall(function() w:SetRenderTransformAngle(deg) end)
 end
 
-local function _0x0072(_0x0073, _0x0074, _0x0075, _0x0076, _0x0077)
-    if not _0x003a(_0x0073) then return end
-    local _0x0078 = _0x0075 or _0x002a.clear
-    local _0x0079 = _0x0076 or _0x002a.clear
-    local _0x007a = (_0x0076 and _0x0077 and _0x0077 > 0) and _0x0077 or 0
+local function setRoundedBorder(b, radius, fillCol, outlineCol, outlineW)
+    if not valid(b) then return end
+    local fc = fillCol or COL.clear
+    local oc = outlineCol or COL.clear
+    local ow = (outlineCol and outlineW and outlineW > 0) and outlineW or 0
 
-    local _0x007b = _0x0033[_0x0073]
-    if _0x007b
-        and _0x0054(_0x007b[1], _0x0074, 0.15)
-        and _0x0054(_0x007b[2], _0x0078.R) and _0x0054(_0x007b[3], _0x0078.G) and _0x0054(_0x007b[4], _0x0078.B) and _0x0054(_0x007b[5], _0x0078.A)
-        and _0x0054(_0x007b[6], _0x0079.R) and _0x0054(_0x007b[7], _0x0079.G) and _0x0054(_0x007b[8], _0x0079.B) and _0x0054(_0x007b[9], _0x0079.A)
-        and _0x0054(_0x007b[10], _0x007a, 0.08)
+    local prev = roundedCache[b]
+    if prev
+        and near(prev[1], radius, 0.15)
+        and near(prev[2], fc.R) and near(prev[3], fc.G) and near(prev[4], fc.B) and near(prev[5], fc.A)
+        and near(prev[6], oc.R) and near(prev[7], oc.G) and near(prev[8], oc.B) and near(prev[9], oc.A)
+        and near(prev[10], ow, 0.08)
     then return end
 
     pcall(function()
-        local _0x007c = _0x0073.Background
-        _0x007c.DrawAs = 4
-        local _0x007d = _0x007c.TintColor.SpecifiedColor
-        _0x007d.R, _0x007d.G, _0x007d.B, _0x007d.A = 1, 1, 1, 1
-        local _0x007e = _0x007c.OutlineSettings
-        local _0x007f = _0x007e.CornerRadii
-        _0x007f.X, _0x007f.Y, _0x007f.Z, _0x007f.W = _0x0074, _0x0074, _0x0074, _0x0074
-        _0x007e.RoundingType = 0
-        _0x007e.Width = _0x007a
-        if _0x007a > 0 then
-            local _0x0080 = _0x007e.Color.SpecifiedColor
-            _0x0080.R, _0x0080.G, _0x0080.B, _0x0080.A = _0x0079.R, _0x0079.G, _0x0079.B, _0x0079.A
+        local br = b.Background
+        br.DrawAs = 4
+        local t = br.TintColor.SpecifiedColor
+        t.R, t.G, t.B, t.A = 1, 1, 1, 1
+        local o = br.OutlineSettings
+        local r = o.CornerRadii
+        r.X, r.Y, r.Z, r.W = radius, radius, radius, radius
+        o.RoundingType = 0
+        o.Width = ow
+        if ow > 0 then
+            local c = o.Color.SpecifiedColor
+            c.R, c.G, c.B, c.A = oc.R, oc.G, oc.B, oc.A
         end
-        _0x0073:SetBrushColor(_0x0078)
+        b:SetBrushColor(fc)
     end)
 
-    if not _0x007b then _0x007b = {}; _0x0033[_0x0073] = _0x007b end
-    _0x007b[1] = _0x0074
-    _0x007b[2], _0x007b[3], _0x007b[4], _0x007b[5] = _0x0078.R, _0x0078.G, _0x0078.B, _0x0078.A
-    _0x007b[6], _0x007b[7], _0x007b[8], _0x007b[9] = _0x0079.R, _0x0079.G, _0x0079.B, _0x0079.A
-    _0x007b[10] = _0x007a
+    if not prev then prev = {}; roundedCache[b] = prev end
+    prev[1] = radius
+    prev[2], prev[3], prev[4], prev[5] = fc.R, fc.G, fc.B, fc.A
+    prev[6], prev[7], prev[8], prev[9] = oc.R, oc.G, oc.B, oc.A
+    prev[10] = ow
 end
 
-local function _0x0081(_0x0082, _0x0083)
-    local _0x0084 = StaticFindObject(_0x0082)
-    if not _0x003a(_0x0084) then return nil end
-    return StaticConstructObject(_0x0084, _0x0083)
+local function newObj(classPath, outer)
+    local c = StaticFindObject(classPath)
+    if not valid(c) then return nil end
+    return StaticConstructObject(c, outer)
 end
 
-function _0x0001.pushToast(_0x0085, _0x0086, _0x0087)
-    if not _0x0085 or _0x0085 == (__tsG_c("")) then return end
-    local _0x0088 = os and os.clock and os.clock() or 0.0
-    _0x0039.toastStr = _0x0085
-    _0x0039.toastCol = _0x0086
-    _0x0039.toastEnd = _0x0088 + (_0x0087 or 2.2)
-    if _0x003a(_0x0039.toastText) then
-        pcall(function() _0x0039.toastText:SetText(FText(_0x0085)) end)
+function Core.pushToast(text, colLinear, duration)
+    if not text or text == "" then return end
+    local now = os and os.clock and os.clock() or 0.0
+    R.toastStr = text
+    R.toastCol = colLinear
+    R.toastEnd = now + (duration or 2.2)
+    if valid(R.toastText) then
+        pcall(function() R.toastText:SetText(FText(text)) end)
     end
 end
 
-local function _0x0089(_0x008a)
-    if not _0x003a(_0x008a) then return nil end
-    local _0x008b = nil
+local function getLocalPed(pc)
+    if not valid(pc) then return nil end
+    local lped = nil
     pcall(function()
-        local _0x008c = _0x008a.GameLocalPlayer
-        if _0x003a(_0x008c) and _0x003a(_0x008c.Ped) then _0x008b = _0x008c.Ped end
+        local glp = pc.GameLocalPlayer
+        if valid(glp) and valid(glp.Ped) then lped = glp.Ped end
     end)
-    if not _0x003a(_0x008b) then
+    if not valid(lped) then
         pcall(function()
-            local _0x008d = _0x008a:K2_GetPawn()
-            if _0x003a(_0x008d) then _0x008b = _0x008d end
+            local pawn = pc:K2_GetPawn()
+            if valid(pawn) then lped = pawn end
         end)
     end
-    return _0x008b
+    return lped
 end
 
 -- ========================================================================
 -- ТРАНСПОРТ: поиск, починка, переворот + полный диагностический дампер (veh_dump.txt)
 -- ========================================================================
-local function _0x008e(_0x008f)
-    if not _0x003a(_0x008f) then return nil, (__tsG_c("\163\196\212\5\24")) end
-    local _0x0090 = _0x0089(_0x008f)
-    local _0x0091 = nil
-    local _0x0092 = (__tsG_c("\163\196\227\250"))
+local function getLocalVehicle(pc)
+    if not valid(pc) then return nil, "no_pc" end
+    local lped = getLocalPed(pc)
+    local veh = nil
+    local via = "none"
 
-    if _0x003a(_0x0090) then
+    if valid(lped) then
         pcall(function()
-            if _0x003a(_0x0090.Vehicle) then _0x0091 = _0x0090.Vehicle; _0x0092 = (__tsG_c("\161\197\218\249\227\43\90\125\158\184\225\250")) end
+            if valid(lped.Vehicle) then veh = lped.Vehicle; via = "lped.Vehicle" end
         end)
     end
 
-    if not _0x003a(_0x0091) then
+    if not valid(veh) then
         pcall(function()
-            local _0x0093 = _0x008f:K2_GetPawn()
-            if _0x003a(_0x0093) and _0x0093:IsA((__tsG_c("\100\168\216\7\30\69\105\68\125\182\232\8\33\58\68\131\161\190\227\250\227\43\90\125\158\184\225\250"))) then
-                _0x0091 = _0x0093; _0x0092 = (__tsG_c("\165\184\175\224\231\52\60\122\169\165\214\12\35\253\30"))
+            local pawn = pc:K2_GetPawn()
+            if valid(pawn) and pawn:IsA("/Script/HassleOnline.Vehicle") then
+                veh = pawn; via = "pc:K2_GetPawn()"
             end
         end)
     end
 
-    if not _0x003a(_0x0091) and _0x003a(_0x0090) then
+    if not valid(veh) and valid(lped) then
         pcall(function()
-            local _0x0094 = _0x0090:GetAttachParentActor()
-            if _0x003a(_0x0094) and _0x0094:IsA((__tsG_c("\100\168\216\7\30\69\105\68\125\182\232\8\33\58\68\131\161\190\227\250\227\43\90\125\158\184\225\250"))) then
-                _0x0091 = _0x0094; _0x0092 = (__tsG_c("\161\197\218\249\239\28\90\137\118\201\233\246\24\61\69\118\167\186\227\9\246\56\105\132\167\125\158"))
+            local parent = lped:GetAttachParentActor()
+            if valid(parent) and parent:IsA("/Script/HassleOnline.Vehicle") then
+                veh = parent; via = "lped:GetAttachParentActor()"
             end
         end)
     end
 
-    if not _0x003a(_0x0091) and _0x003a(_0x0090) then
+    if not valid(veh) and valid(lped) then
         pcall(function()
-            local _0x0095 = _0x0090.RootComponent
-            if _0x003a(_0x0095) and _0x003a(_0x0095.AttachParent) then
-                local _0x0096 = _0x0095.AttachParent:GetOwner()
-                if _0x003a(_0x0096) and _0x0096:IsA((__tsG_c("\100\168\216\7\30\69\105\68\125\182\232\8\33\58\68\131\161\190\227\250\227\43\90\125\158\184\225\250"))) then
-                    _0x0091 = _0x0096; _0x0092 = (__tsG_c("\161\197\218\249\227\39\100\132\169\152\228\2\37\68\99\122\163\201\163\214\41\73\86\120\157\165\214\7\26\67\105\79\124\186\233\228\44\67\90\135\93\126"))
+            local root = lped.RootComponent
+            if valid(root) and valid(root.AttachParent) then
+                local own = root.AttachParent:GetOwner()
+                if valid(own) and own:IsA("/Script/HassleOnline.Vehicle") then
+                    veh = own; via = "lped.RootComponent.AttachParent:GetOwner()"
                 end
             end
         end)
     end
 
-    if not _0x003a(_0x0091) and _0x003a(_0x0090) then
+    if not valid(veh) and valid(lped) then
         pcall(function()
-            local _0x0097 = _0x0090:K2_GetActorLocation()
-            if _0x0097 and _0x000e(_0x0097.X) then
-                local _0x0098, _0x0099 = pcall(FindAllOf, (__tsG_c("\139\186\221\254\24\65\90")))
-                if _0x0098 and type(_0x0099) == (__tsG_c("\169\182\215\1\26")) then
-                    local _0x009a = 380.0
-                    for _0x009b = 1, _0x0006(#_0x0099, 96) do
-                        local _0x009c = _0x0099[_0x009b]
-                        if _0x003a(_0x009c) and not _0x003e(_0x009c) then
-                            local _0x009d = _0x009c:K2_GetActorLocation()
-                            if _0x009d and _0x000e(_0x009d.X) then
-                                local _0x009e = _0x0008((_0x009d.X - _0x0097.X)^2 + (_0x009d.Y - _0x0097.Y)^2 + (_0x009d.Z - _0x0097.Z)^2)
-                                if _0x009e < _0x009a then _0x009a = _0x009e; _0x0091 = _0x009c; _0x0092 = string.format((__tsG_c("\163\186\214\7\26\72\105\116\139\186\221\254\24\65\90\61\90\131\165\251\222")), _0x009e) end
+            local ploc = lped:K2_GetActorLocation()
+            if ploc and isFinite(ploc.X) then
+                local okV, vlist = pcall(FindAllOf, "Vehicle")
+                if okV and type(vlist) == "table" then
+                    local bestD = 380.0
+                    for i = 1, min(#vlist, 96) do
+                        local v = vlist[i]
+                        if valid(v) and not isDefaultObj(v) then
+                            local vloc = v:K2_GetActorLocation()
+                            if vloc and isFinite(vloc.X) then
+                                local d = sqrt((vloc.X - ploc.X)^2 + (vloc.Y - ploc.Y)^2 + (vloc.Z - ploc.Z)^2)
+                                if d < bestD then bestD = d; veh = v; via = string.format("nearest_Vehicle(%.0f)", d) end
                             end
                         end
                     end
@@ -436,165 +440,165 @@ local function _0x008e(_0x008f)
         end)
     end
 
-    return _0x0091, _0x0092
+    return veh, via
 end
 
-local function _0x009f(_0x00a0)
-    if not _0x003a(_0x00a0) then return (__tsG_c("\163\190\225")) end
-    local _0x00a1, _0x00a2 = pcall(function() return _0x00a0:GetFullName() end)
-    return (_0x00a1 and type(_0x00a2) == (__tsG_c("\168\201\231\254\35\60"))) and _0x00a2 or (__tsG_c("\158\195\235\246\33\62\89"))
+local function safeFullName(o)
+    if not valid(o) then return "nil" end
+    local ok, s = pcall(function() return o:GetFullName() end)
+    return (ok and type(s) == "string") and s or "invalid"
 end
 
-local function _0x00a3(_0x00a4)
-    if not _0x003a(_0x00a4) then return (__tsG_c("\163\190\225")) end
-    local _0x00a5, _0x00a6 = pcall(function() return _0x00a4:GetClass() end)
-    if _0x00a5 and _0x003a(_0x00a6) then
-        local _0x00a7, _0x00a8 = pcall(function() return _0x00a6:GetFullName() end)
-        if _0x00a7 and type(_0x00a8) == (__tsG_c("\168\201\231\254\35\60")) then return _0x00a8 end
+local function safeClassName(o)
+    if not valid(o) then return "nil" end
+    local ok, c = pcall(function() return o:GetClass() end)
+    if ok and valid(c) then
+        local okN, fn = pcall(function() return c:GetFullName() end)
+        if okN and type(fn) == "string" then return fn end
     end
-    return (__tsG_c("\170\195\224\3\36\76\99\116\152\193\214\8\40"))
+    return "unknown_class"
 end
 
-local function _0x00a9(_0x00aa)
-    local _0x00ab = type(_0x00aa)
-    if _0x00ab == (__tsG_c("\163\190\225")) then return (__tsG_c("\163\190\225")) end
-    if _0x00ab == (__tsG_c("\151\196\228\1\26\54\99")) then return tostring(_0x00aa) end
-    if _0x00ab == (__tsG_c("\163\202\226\247\26\71")) then return string.format((__tsG_c("\90\131\168\251")), _0x00aa) end
-    if _0x00ab == (__tsG_c("\168\201\231\254\35\60")) then return string.format((__tsG_c("\90\198")), _0x00aa:sub(1, 64)) end
-    if _0x00ab == (__tsG_c("\170\200\218\7\25\54\105\118")) then
-        if _0x003a(_0x00aa) then
-            return (__tsG_c("\113\170\196\247\31\58\88\137\85")) .. _0x00a3(_0x00aa) .. (__tsG_c("\85\143\149")) .. _0x009f(_0x00aa) .. (__tsG_c("\115"))
+local function formatLiveVal(v)
+    local tv = type(v)
+    if tv == "nil" then return "nil" end
+    if tv == "boolean" then return tostring(v) end
+    if tv == "number" then return string.format("%.3f", v) end
+    if tv == "string" then return string.format("%q", v:sub(1, 64)) end
+    if tv == "userdata" then
+        if valid(v) then
+            return "<UObject " .. safeClassName(v) .. " : " .. safeFullName(v) .. ">"
         end
-        local _0x00ac, _0x00ad = pcall(function() return _0x00aa:GetArrayNum() end)
-        if _0x00ac and type(_0x00ad) == (__tsG_c("\163\202\226\247\26\71")) then
-            return string.format((__tsG_c("\113\169\182\7\39\54\110\53\163\202\226\210\218\57\51")), _0x00ad)
+        local okN, arrN = pcall(function() return v:GetArrayNum() end)
+        if okN and type(arrN) == "number" then
+            return string.format("<TArray num=%d>", arrN)
         end
-        local _0x00ae, _0x00af = pcall(function() return _0x00aa:ToString() end)
-        if _0x00ae and type(_0x00af) == (__tsG_c("\168\201\231\254\35\60")) and #_0x00af > 0 and #_0x00af <= 80 then
-            return string.format((__tsG_c("\113\168\233\7\42\56\105\68\136\201\231\181\218\70\51")), _0x00af)
+        local okS, str = pcall(function() return v:ToString() end)
+        if okS and type(str) == "string" and #str > 0 and #str <= 80 then
+            return string.format("<Struct/Str %q>", str)
         end
-        local _0x00b0, _0x00b1, _0x00b2, _0x00b3 = pcall(function() return _0x00aa.X, _0x00aa.Y, _0x00aa.Z end)
-        if _0x00b0 and _0x000e(_0x00b1) and _0x000e(_0x00b2) and _0x000e(_0x00b3) then
-            return string.format((__tsG_c("\113\171\218\248\213\250\35\71\155\129\149\186\227\7\91\65\85\122\163\199\27\19")), _0x00b1, _0x00b2, _0x00b3)
+        local okXYZ, sx, sy, sz = pcall(function() return v.X, v.Y, v.Z end)
+        if okXYZ and isFinite(sx) and isFinite(sy) and isFinite(sz) then
+            return string.format("<Vec %.2f, %.2f, %.2f>", sx, sy, sz)
         end
-        return (__tsG_c("\113\202\232\250\39\57\86\137\150\147"))
+        return "<userdata>"
     end
-    return tostring(_0x00aa)
+    return tostring(v)
 end
 
-local function _0x00b4(_0x00b5)
-    if type(_0x00b5) ~= (__tsG_c("\168\201\231\254\35\60")) then return true end
-    return _0x00b5:find((__tsG_c("\100\168\216\7\30\69\105\68\120\196\231\250\10\36\87\127\154\184\233\195")), 1, true) ~= nil
-        or _0x00b5 == (__tsG_c("\120\193\214\8\40\245\36\104\152\199\222\5\41\4\58\131\156\190\227\250\227\36\87\127\154\184\233"))
-        or _0x00b5 == (__tsG_c("\120\193\214\8\40\245\36\104\152\199\222\5\41\4\58\131\156\190\227\250\227\22\88\137\164\199"))
-        or _0x00b5 == (__tsG_c("\120\193\214\8\40\245\36\104\152\199\222\5\41\4\58\131\156\190\227\250\227\37\86\140\163"))
-        or _0x00b5 == (__tsG_c("\120\193\214\8\40\245\36\104\152\199\222\5\41\4\58\131\156\190\227\250\227\24\93\118\167\182\216\9\26\71"))
-        or _0x00b5 == (__tsG_c("\120\193\214\8\40\245\36\104\152\199\222\5\41\4\58\131\156\190\227\250\227\40\88\122\163\186\184\4\34\69\100\131\154\195\233"))
-        or _0x00b5 == (__tsG_c("\120\193\214\8\40\245\36\104\152\199\222\5\41\4\58\131\156\190\227\250\227\37\103\126\162\190\233\254\43\58\56\132\162\197\228\3\26\67\105"))
-        or _0x00b5 == (__tsG_c("\120\193\214\8\40\245\36\104\152\199\222\5\41\4\58\131\156\190\227\250\227\34\90\136\157\152\228\2\37\68\99\122\163\201"))
-        or _0x00b5 == (__tsG_c("\120\193\214\8\40\245\36\104\152\199\222\5\41\4\58\131\156\190\227\250\227\40\96\122\161\186\233\246\33\34\90\136\157\152\228\2\37\68\99\122\163\201"))
-        or _0x00b5 == (__tsG_c("\120\193\214\8\40\245\36\104\152\199\222\5\41\4\58\131\156\190\227\250\227\40\105\118\169\190\216\226\26\72\93\88\164\194\229\4\35\58\99\137"))
-        or _0x00b5 == (__tsG_c("\120\193\214\8\40\245\36\104\152\199\222\5\41\4\58\131\156\190\227\250\227\22\88\137\164\199\184\4\34\69\100\131\154\195\233"))
-        or _0x00b5 == (__tsG_c("\120\193\214\8\40\245\36\104\152\199\222\5\41\4\58\131\156\190\227\250\227\34\100\139\154\194\218\3\41\24\100\130\165\196\227\250\35\73"))
+local function isBaseEngineStruct(clsName)
+    if type(clsName) ~= "string" then return true end
+    return clsName:find("/Script/CoreUObject.", 1, true) ~= nil
+        or clsName == "Class /Script/Engine.Object"
+        or clsName == "Class /Script/Engine.Actor"
+        or clsName == "Class /Script/Engine.Pawn"
+        or clsName == "Class /Script/Engine.Character"
+        or clsName == "Class /Script/Engine.SceneComponent"
+        or clsName == "Class /Script/Engine.PrimitiveComponent"
+        or clsName == "Class /Script/Engine.MeshComponent"
+        or clsName == "Class /Script/Engine.SkeletalMeshComponent"
+        or clsName == "Class /Script/Engine.StaticMeshComponent"
+        or clsName == "Class /Script/Engine.ActorComponent"
+        or clsName == "Class /Script/Engine.MovementComponent"
 end
 
-local function _0x00b6(_0x00b7)
-    if type(_0x00b7) ~= (__tsG_c("\168\201\231\254\35\60")) then return false end
-    local _0x00b8 = _0x00b7:lower()
-    local _0x00b9 = {
-        (__tsG_c("\171\186\221")), (__tsG_c("\152\182\231")), (__tsG_c("\151\190\224\250")), (__tsG_c("\162\196\233\4")), (__tsG_c("\157\186\214\1\41\61")), (__tsG_c("\157\197")), (__tsG_c("\154\195\220\254\35\58")), (__tsG_c("\153\182\226\246\28")),
-        (__tsG_c("\151\199\228\0\26\67")), (__tsG_c("\168\201\214\1\33")), (__tsG_c("\168\194\228\0\26")), (__tsG_c("\155\190\231\250")), (__tsG_c("\155\202\218\1")), (__tsG_c("\164\190\225")), (__tsG_c("\153\202\231\246\23")),
-        (__tsG_c("\167\186\229\246\30\71")), (__tsG_c("\155\190\237")), (__tsG_c("\157\186\214\1")), (__tsG_c("\167\186\232\9\36\71\90")), (__tsG_c("\165\182\231\9")), (__tsG_c("\153\196\228\7")), (__tsG_c("\157\196\228\249")),
-        (__tsG_c("\169\199\234\3\32")), (__tsG_c("\151\202\226\5\26\71")), (__tsG_c("\172\189\218\250\33")), (__tsG_c("\169\190\231\250")), (__tsG_c("\169\206\231\250")), (__tsG_c("\156\193\214\8\40")), (__tsG_c("\161\190\220\253\41")),
-        (__tsG_c("\151\196\217\14")), (__tsG_c("\168\201\214\9\26")), (__tsG_c("\157\182\227\249\33\58")), (__tsG_c("\165\196\228\1")), (__tsG_c("\168\197\218\250\25")), (__tsG_c("\156\186\214\7")), (__tsG_c("\167\197\226")),
-        (__tsG_c("\168\186\214\9")), (__tsG_c("\153\199\222\11\26\71")), (__tsG_c("\155\193\222\5")), (__tsG_c("\167\186\232\5\22\76\99")), (__tsG_c("\152\199\214\8\29")), (__tsG_c("\171\190\232\10\22\65")), (__tsG_c("\153\186\219\4\39\66")),
+local function matchesVehKeyword(name)
+    if type(name) ~= "string" then return false end
+    local low = name:lower()
+    local kws = {
+        "veh", "car", "bike", "moto", "health", "hp", "engine", "damag",
+        "broken", "stall", "smoke", "fire", "fuel", "oil", "durab",
+        "repair", "fix", "heal", "restore", "part", "door", "hood",
+        "trunk", "bumper", "wheel", "tire", "tyre", "glass", "light",
+        "body", "state", "handle", "pool", "speed", "gear", "rpm",
+        "seat", "driver", "flip", "respawn", "crash", "visual", "deform",
     }
-    for _0x00ba = 1, #_0x00b9 do
-        if _0x00b8:find(_0x00b9[_0x00ba], 1, true) then return true end
+    for i = 1, #kws do
+        if low:find(kws[i], 1, true) then return true end
     end
     return false
 end
 
-local function _0x00bb(_0x00bc, _0x00bd, _0x00be, _0x00bf)
-    if _0x00bf == nil then return end
-    local _0x00c0, _0x00c1 = pcall(function() return _0x00be:GetStruct() end)
-    if not (_0x00c0 and _0x003a(_0x00c1)) then return end
-    local _0x00c2 = _0x009f(_0x00c1)
-    if _0x00c2:find((__tsG_c("\100\168\216\7\30\69\105\68\120\196\231\250\10\36\87\127\154\184\233\195")), 1, true) then return end
+local function dumpStructFields(out, indent, propObj, structVal)
+    if structVal == nil then return end
+    local okSt, st = pcall(function() return propObj:GetStruct() end)
+    if not (okSt and valid(st)) then return end
+    local sName = safeFullName(st)
+    if sName:find("/Script/CoreUObject.", 1, true) then return end
     pcall(function()
-        if type(_0x00c1.ForEachProperty) == (__tsG_c("\155\202\227\248\41\62\100\131")) then
-            local _0x00c3 = {}
-            _0x00c1:ForEachProperty(function(_0x00c4)
-                if #_0x00c3 >= 24 then return end
-                local _0x00c5, _0x00c6 = pcall(function() return _0x00c4:GetFName():ToString() end)
-                if _0x00c5 and type(_0x00c6) == (__tsG_c("\168\201\231\254\35\60")) then
-                    local _0x00c7, _0x00c8 = pcall(function() return _0x00bf[_0x00c6] end)
-                    _0x00c3[#_0x00c3 + 1] = _0x00c6 .. (__tsG_c("\114")) .. (_0x00c7 and _0x00a9(_0x00c8) or (__tsG_c("\116")))
+        if type(st.ForEachProperty) == "function" then
+            local parts = {}
+            st:ForEachProperty(function(sp)
+                if #parts >= 24 then return end
+                local okN, pn = pcall(function() return sp:GetFName():ToString() end)
+                if okN and type(pn) == "string" then
+                    local okV, sv = pcall(function() return structVal[pn] end)
+                    parts[#parts + 1] = pn .. "=" .. (okV and formatLiveVal(sv) or "?")
                 end
             end)
-            if #_0x00c3 > 0 then
-                _0x00bc[#_0x00bc + 1] = _0x00bd .. (__tsG_c("\85\117\240")) .. table.concat(_0x00c3, (__tsG_c("\97\117"))) .. (__tsG_c("\178"))
+            if #parts > 0 then
+                out[#out + 1] = indent .. "  {" .. table.concat(parts, ", ") .. "}"
             end
         end
     end)
 end
 
-local function _0x00c9(_0x00ca, _0x00cb, _0x00cc, _0x00cd, _0x00ce, _0x00cf)
-    _0x00ca[#_0x00ca + 1] = (__tsG_c(""))
-    _0x00ca[#_0x00ca + 1] = (__tsG_c("\114\146\178\181")) .. _0x00cb .. (__tsG_c("\85\146\178\210"))
-    if not _0x003a(_0x00cc) then
-        _0x00ca[#_0x00ca + 1] = (__tsG_c("\85\117\177\3\30\65\21\68\85\190\227\11\22\65\94\121\115"))
+local function dumpObjectReflection(out, title, obj, onlyKeywords, maxProps, collectSubObjs)
+    out[#out + 1] = ""
+    out[#out + 1] = "=== " .. title .. " ==="
+    if not valid(obj) then
+        out[#out + 1] = "  <nil / invalid>"
         return
     end
-    _0x00ca[#_0x00ca + 1] = (__tsG_c("\85\117\187\10\33\65\67\118\162\186\175\181")) .. _0x009f(_0x00cc)
-    _0x00ca[#_0x00ca + 1] = (__tsG_c("\85\117\184\1\22\72\104\79\85\117\149\181")) .. _0x00a3(_0x00cc)
+    out[#out + 1] = "  FullName: " .. safeFullName(obj)
+    out[#out + 1] = "  Class:    " .. safeClassName(obj)
 
-    local _0x00d0, _0x00d1 = pcall(function() return _0x00cc:GetClass() end)
-    if not (_0x00d0 and _0x003a(_0x00d1)) then return end
+    local okCls, clsObj = pcall(function() return obj:GetClass() end)
+    if not (okCls and valid(clsObj)) then return end
 
-    local _0x00d2 = _0x00d1
-    local _0x00d3 = 0
-    local _0x00d4 = 0
-    local _0x00d5 = 0
-    local _0x00d6, _0x00d7 = {}, {}
+    local cur = clsObj
+    local depth = 0
+    local propCount = 0
+    local funcCount = 0
+    local seenProps, seenFuncs = {}, {}
 
-    while _0x003a(_0x00d2) and _0x00d3 < 14 do
-        _0x00d3 = _0x00d3 + 1
-        local _0x00d8 = _0x009f(_0x00d2)
-        local _0x00d9 = _0x00b4(_0x00d8)
-        if not _0x00cd and _0x00d9 then break end
+    while valid(cur) and depth < 14 do
+        depth = depth + 1
+        local cName = safeFullName(cur)
+        local isEngineBase = isBaseEngineStruct(cName)
+        if not onlyKeywords and isEngineBase then break end
 
-        _0x00ca[#_0x00ca + 1] = (__tsG_c("\85\117\208\232\41\71\106\120\169\178\149")) .. _0x00d8
+        out[#out + 1] = "  [Struct] " .. cName
 
         pcall(function()
-            if type(_0x00d2.ForEachProperty) == (__tsG_c("\155\202\227\248\41\62\100\131")) then
-                _0x00d2:ForEachProperty(function(_0x00da)
-                    if _0x00d4 >= (_0x00ce or 260) then return end
-                    local _0x00db, _0x00dc = pcall(function() return _0x00da:GetFName():ToString() end)
-                    if not (_0x00db and type(_0x00dc) == (__tsG_c("\168\201\231\254\35\60")) and not _0x00d6[_0x00dc]) then return end
-                    if _0x00cd and not _0x00b6(_0x00dc) then return end
-                    _0x00d6[_0x00dc] = true
-                    _0x00d4 = _0x00d4 + 1
+            if type(cur.ForEachProperty) == "function" then
+                cur:ForEachProperty(function(prop)
+                    if propCount >= (maxProps or 260) then return end
+                    local okN, pn = pcall(function() return prop:GetFName():ToString() end)
+                    if not (okN and type(pn) == "string" and not seenProps[pn]) then return end
+                    if onlyKeywords and not matchesVehKeyword(pn) then return end
+                    seenProps[pn] = true
+                    propCount = propCount + 1
 
-                    local _0x00dd = (__tsG_c("\116"))
-                    pcall(function() _0x00dd = _0x00da:GetClass():GetFName():ToString() end)
-                    local _0x00de, _0x00df = pcall(function() return _0x00cc[_0x00dc] end)
-                    local _0x00e0 = _0x00de and _0x00a9(_0x00df) or (__tsG_c("\113\199\218\246\25\52\90\135\167\147"))
-                    _0x00ca[#_0x00ca + 1] = string.format((__tsG_c("\85\117\149\181\5\39\68\101\85\122\162\200\233\72\21\61\90\130\166\205\40\254\21\82\85\122\232")), _0x00dc, _0x00dd, _0x00e0)
+                    local pType = "?"
+                    pcall(function() pType = prop:GetClass():GetFName():ToString() end)
+                    local okV, val = pcall(function() return obj[pn] end)
+                    local valStr = okV and formatLiveVal(val) or "<read_err>"
+                    out[#out + 1] = string.format("    PROP %-34s (%-18s) = %s", pn, pType, valStr)
 
-                    if _0x00de and _0x00dd == (__tsG_c("\136\201\231\10\24\73\69\135\164\197\218\7\41\78")) and _0x00df ~= nil then
-                        _0x00bb(_0x00ca, (__tsG_c("\85\117\149\181\213\245")), _0x00da, _0x00df)
+                    if okV and pType == "StructProperty" and val ~= nil then
+                        dumpStructFields(out, "      ", prop, val)
                     end
 
-                    if _0x00cf and _0x00de and type(_0x00df) == (__tsG_c("\170\200\218\7\25\54\105\118")) and _0x003a(_0x00df) then
-                        local _0x00e1, _0x00e2 = pcall(function() return _0x00df:GetAddress() end)
-                        if _0x00e1 and _0x00e2 and _0x00e2 ~= 0 and not _0x00cf.seen[_0x00e2] then
-                            local _0x00e3 = _0x00a3(_0x00df)
+                    if collectSubObjs and okV and type(val) == "userdata" and valid(val) then
+                        local okA, addr = pcall(function() return val:GetAddress() end)
+                        if okA and addr and addr ~= 0 and not collectSubObjs.seen[addr] then
+                            local sc = safeClassName(val)
                             -- Пропускаем пустые статические части кузова (VehiclePartMeshComponent), чтобы не забивать лимит!
-                            if not _0x00e3:find((__tsG_c("\139\186\221\254\24\65\90\101\150\199\233\226\26\72\93\88\164\194\229\4\35\58\99\137")), 1, true) then
-                                if _0x00e3:find((__tsG_c("\125\182\232\8\33\58\68\131\161\190\227\250")), 1, true) or _0x00e3:find((__tsG_c("\139\186\221\254\24\65\90\98\164\203\218\2\26\67\105")), 1, true) or _0x00b6(_0x00dc) or _0x00b6(_0x00e3) then
-                                    _0x00cf.seen[_0x00e2] = true
-                                    _0x00cf.list[#_0x00cf.list + 1] = { label = _0x00cb .. (__tsG_c("\99")) .. _0x00dc, obj = _0x00df }
+                            if not sc:find("VehiclePartMeshComponent", 1, true) then
+                                if sc:find("HassleOnline", 1, true) or sc:find("VehicleMovement", 1, true) or matchesVehKeyword(pn) or matchesVehKeyword(sc) then
+                                    collectSubObjs.seen[addr] = true
+                                    collectSubObjs.list[#collectSubObjs.list + 1] = { label = title .. "." .. pn, obj = val }
                                 end
                             end
                         end
@@ -604,182 +608,182 @@ local function _0x00c9(_0x00ca, _0x00cb, _0x00cc, _0x00cd, _0x00ce, _0x00cf)
         end)
 
         pcall(function()
-            if type(_0x00d2.ForEachFunction) == (__tsG_c("\155\202\227\248\41\62\100\131")) then
-                _0x00d2:ForEachFunction(function(_0x00e4)
-                    if _0x00d5 >= 200 then return end
-                    local _0x00e5, _0x00e6 = pcall(function() return _0x00e4:GetFName():ToString() end)
-                    if not (_0x00e5 and type(_0x00e6) == (__tsG_c("\168\201\231\254\35\60")) and not _0x00d7[_0x00e6]) then return end
-                    if _0x00cd and not _0x00b6(_0x00e6) then return end
-                    _0x00d7[_0x00e6] = true
-                    _0x00d5 = _0x00d5 + 1
+            if type(cur.ForEachFunction) == "function" then
+                cur:ForEachFunction(function(fn)
+                    if funcCount >= 200 then return end
+                    local okN, fnName = pcall(function() return fn:GetFName():ToString() end)
+                    if not (okN and type(fnName) == "string" and not seenFuncs[fnName]) then return end
+                    if onlyKeywords and not matchesVehKeyword(fnName) then return end
+                    seenFuncs[fnName] = true
+                    funcCount = funcCount + 1
 
-                    local _0x00e7 = {}
+                    local params = {}
                     pcall(function()
-                        if type(_0x00e4.ForEachProperty) == (__tsG_c("\155\202\227\248\41\62\100\131")) then
-                            _0x00e4:ForEachProperty(function(_0x00e8)
-                                local _0x00e9, _0x00ea = pcall(function() return _0x00e8:GetFName():ToString() end)
-                                local _0x00eb = (__tsG_c("\116"))
-                                pcall(function() _0x00eb = _0x00e8:GetClass():GetFName():ToString() end)
-                                if _0x00e9 and type(_0x00ea) == (__tsG_c("\168\201\231\254\35\60")) then
-                                    _0x00e7[#_0x00e7 + 1] = _0x00eb:gsub((__tsG_c("\133\199\228\5\26\71\105\142")), (__tsG_c(""))) .. (__tsG_c("\85")) .. _0x00ea
+                        if type(fn.ForEachProperty) == "function" then
+                            fn:ForEachProperty(function(fp)
+                                local okP, fpName = pcall(function() return fp:GetFName():ToString() end)
+                                local fpType = "?"
+                                pcall(function() fpType = fp:GetClass():GetFName():ToString() end)
+                                if okP and type(fpName) == "string" then
+                                    params[#params + 1] = fpType:gsub("Property", "") .. " " .. fpName
                                 end
                             end)
                         end
                     end)
-                    _0x00ca[#_0x00ca + 1] = string.format((__tsG_c("\85\117\149\181\251\42\67\88\85\122\232\189\218\72\30")), _0x00e6, table.concat(_0x00e7, (__tsG_c("\97\117"))))
+                    out[#out + 1] = string.format("    FUNC %s(%s)", fnName, table.concat(params, ", "))
                 end)
             end
         end)
 
-        local _0x00ec, _0x00ed = pcall(function() return _0x00d2:GetSuperStruct() end)
-        if _0x00ec and _0x003a(_0x00ed) and _0x00ed ~= _0x00d2 then
-            _0x00d2 = _0x00ed
+        local okS, sup = pcall(function() return cur:GetSuperStruct() end)
+        if okS and valid(sup) and sup ~= cur then
+            cur = sup
         else
             break
         end
     end
 end
 
-function _0x0001.dumpVehicleDiagnostics(_0x00ee, _0x00ef)
-    local _0x00f0 = {}
-    _0x00f0[#_0x00f0 + 1] = (__tsG_c("\114\146\178\210\242\18\50\82\114\146\178\210\242\18\50\82\114\146\178\210\242\18\50\82\114\146\178\210\242\18\50\82\114\146\178\210\242\18\50\82\114\146\178\210\242\18\50\82\114\146\178\210\242\18\50\82\114\146\178\210"))
-    _0x00f0[#_0x00f0 + 1] = (__tsG_c("\137\168\202\224\254\46\68\98\126\117\203\218\253\30\56\97\122\117\199\218\5\22\62\103\85\153\190\214\252\35\68\104\137\158\184\181\249\42\66\101\85\203\167\181\221\29\86\136\168\193\218\181\4\67\97\126\163\186\158"))
-    _0x00f0[#_0x00f0 + 1] = (__tsG_c("\114\146\178\210\242\18\50\82\114\146\178\210\242\18\50\82\114\146\178\210\242\18\50\82\114\146\178\210\242\18\50\82\114\146\178\210\242\18\50\82\114\146\178\210\242\18\50\82\114\146\178\210\242\18\50\82\114\146\178\210"))
+function Core.dumpVehicleDiagnostics(pc, modDir)
+    local out = {}
+    out[#out + 1] = "============================================================"
+    out[#out + 1] = "TSUKIYOMI VEHICLE REPAIR DIAGNOSTIC DUMP v2 (Hassle Online)"
+    out[#out + 1] = "============================================================"
 
-    local _0x00f1 = _0x0089(_0x00ee)
-    local _0x00f2, _0x00f3 = _0x008e(_0x00ee)
-    local _0x00f4 = -1
-    if _0x003a(_0x00f2) then
-        pcall(function() _0x00f4 = tonumber(_0x00f2.NetworkID) or -1 end)
+    local lped = getLocalPed(pc)
+    local veh, via = getLocalVehicle(pc)
+    local vehNetId = -1
+    if valid(veh) then
+        pcall(function() vehNetId = tonumber(veh.NetworkID) or -1 end)
     end
 
-    local function _0x00f5(_0x00f6)
-        if not _0x003a(_0x00f6) then return (__tsG_c("\101\205\165")) end
-        local _0x00f7, _0x00f8 = pcall(function() return _0x00f6:GetAddress() end)
-        if _0x00f7 and type(_0x00f8) == (__tsG_c("\163\202\226\247\26\71")) and _0x00f8 ~= 0 then return string.format((__tsG_c("\101\205\154\237")), _0x00f8) end
-        return (__tsG_c("\101\205\165"))
+    local function hexAddr(o)
+        if not valid(o) then return "0x0" end
+        local okA, a = pcall(function() return o:GetAddress() end)
+        if okA and type(a) == "number" and a ~= 0 then return string.format("0x%X", a) end
+        return "0x0"
     end
-    _0x00f0[#_0x00f0 + 1] = (__tsG_c("\156\186\233\225\36\56\86\129\139\186\221\254\24\65\90\61\94\143\149")) .. tostring(_0x00f3) .. (__tsG_c("\85\130\179\181")) .. _0x009f(_0x00f2) .. (__tsG_c("\85\125\195\250\41\76\100\135\160\158\185\210")) .. tostring(_0x00f4) .. (__tsG_c("\94"))
-    if _0x003a(_0x00f2) then
-        _0x00f0[#_0x00f0 + 1] = (__tsG_c("\85\117\182\217\249\39\21\107\154\189\222\248\33\58\47\53\85\117\149\181\213\245\21\53")) .. _0x00f5(_0x00f2)
-        pcall(function() _0x00f0[#_0x00f0 + 1] = (__tsG_c("\85\117\182\217\249\39\21\89\150\194\214\252\26\24\100\130\165\196\227\250\35\73\47\53")) .. _0x00f5(_0x00f2.DamageComponent) end)
-        pcall(function() _0x00f0[#_0x00f0 + 1] = (__tsG_c("\85\117\182\217\249\39\21\90\155\187\218\248\41\72\56\132\162\197\228\3\26\67\105\79")) .. _0x00f5(_0x00f2.EffectsComponent) end)
-        pcall(function() _0x00f0[#_0x00f0 + 1] = (__tsG_c("\85\117\182\217\249\39\21\103\154\195\217\250\39\37\86\135\169\200\184\4\34\69\47\53")) .. _0x00f5(_0x00f2.RenderPartsComponent) end)
+    out[#out + 1] = "getLocalVehicle(): " .. tostring(via) .. " -> " .. safeFullName(veh) .. " (NetworkID=" .. tostring(vehNetId) .. ")"
+    if valid(veh) then
+        out[#out + 1] = "  ADDR Vehicle:         " .. hexAddr(veh)
+        pcall(function() out[#out + 1] = "  ADDR DamageComponent: " .. hexAddr(veh.DamageComponent) end)
+        pcall(function() out[#out + 1] = "  ADDR EffectsComponent:" .. hexAddr(veh.EffectsComponent) end)
+        pcall(function() out[#out + 1] = "  ADDR RenderPartsComp: " .. hexAddr(veh.RenderPartsComponent) end)
     end
 
     -- 1. Приоритетный полный дамп ключевых компонентов машины (Damage, Effects, RenderParts, Movement, Hinged)
-    if _0x003a(_0x00f2) then
-        local _0x00f9 = {}
-        local function _0x00fa(_0x00fb, _0x00fc, _0x00fd)
-            if not _0x003a(_0x00fc) then
-                _0x00f0[#_0x00f0 + 1] = (__tsG_c("\63\146\178\210\213")) .. _0x00fb .. (__tsG_c("\85\146\178\210\191\245\21\81\163\190\225\211"))
+    if valid(veh) then
+        local seenComp = {}
+        local function dumpSub(label, obj, maxP)
+            if not valid(obj) then
+                out[#out + 1] = "\n=== " .. label .. " ===\n  <nil>"
                 return
             end
-            local _0x00fe, _0x00ff = pcall(function() return _0x00fc:GetAddress() end)
-            if _0x00fe and _0x00ff and _0x00ff ~= 0 then
-                if _0x00f9[_0x00ff] then return end
-                _0x00f9[_0x00ff] = true
+            local okA, addr = pcall(function() return obj:GetAddress() end)
+            if okA and addr and addr ~= 0 then
+                if seenComp[addr] then return end
+                seenComp[addr] = true
             end
-            local _0x0100 = { seen = _0x00f9, list = {} }
-            _0x00c9(_0x00f0, _0x00fb, _0x00fc, false, _0x00fd or 220, _0x0100)
-            for _0x0101 = 1, _0x0006(#_0x0100.list, 8) do
-                _0x00c9(_0x00f0, _0x0100.list[_0x0101].label, _0x0100.list[_0x0101].obj, false, 120, nil)
+            local sub = { seen = seenComp, list = {} }
+            dumpObjectReflection(out, label, obj, false, maxP or 220, sub)
+            for j = 1, min(#sub.list, 8) do
+                dumpObjectReflection(out, sub.list[j].label, sub.list[j].obj, false, 120, nil)
             end
         end
 
-        pcall(function() _0x00fa((__tsG_c("\139\154\189\195\249\54\98\118\156\186\184\4\34\69\100\131\154\195\233")), _0x00f2.DamageComponent, 260) end)
-        pcall(function() _0x00fa((__tsG_c("\139\154\189\195\250\59\91\122\152\201\232\216\36\66\101\132\163\186\227\9")), _0x00f2.EffectsComponent, 220) end)
-        pcall(function() _0x00fa((__tsG_c("\139\154\189\195\7\58\99\121\154\199\197\246\39\73\104\88\164\194\229\4\35\58\99\137")), _0x00f2.RenderPartsComponent, 220) end)
-        pcall(function() _0x00fa((__tsG_c("\139\154\189\195\246\74\89\126\164\152\228\2\37\68\99\122\163\201")), _0x00f2.AudioComponent, 160) end)
-        pcall(function() _0x00fa((__tsG_c("\139\154\189\195\1\62\92\125\169\200\184\4\34\69\100\131\154\195\233")), _0x00f2.LightsComponent, 160) end)
-        pcall(function() _0x00fa((__tsG_c("\139\154\189\195\2\68\89\136\120\196\226\5\36\67\90\131\169")), _0x00f2.ModsComponent, 160) end)
-        pcall(function() _0x00fa((__tsG_c("\139\154\189\195\248\68\99\123\158\188")), _0x00f2.Config, 160) end)
+        pcall(function() dumpSub("VEH.DamageComponent", veh.DamageComponent, 260) end)
+        pcall(function() dumpSub("VEH.EffectsComponent", veh.EffectsComponent, 220) end)
+        pcall(function() dumpSub("VEH.RenderPartsComponent", veh.RenderPartsComponent, 220) end)
+        pcall(function() dumpSub("VEH.AudioComponent", veh.AudioComponent, 160) end)
+        pcall(function() dumpSub("VEH.LightsComponent", veh.LightsComponent, 160) end)
+        pcall(function() dumpSub("VEH.ModsComponent", veh.ModsComponent, 160) end)
+        pcall(function() dumpSub("VEH.Config", veh.Config, 160) end)
 
         -- Поиск MovementComponent (если есть у WheeledVehicle)
         pcall(function()
-            local _0x0102 = _0x00f2.VehicleMovementComponent or _0x00f2.MovementComponent or _0x00f2.VehicleMovement
-            if _0x003a(_0x0102) then _0x00fa((__tsG_c("\139\154\189\195\2\68\107\122\162\186\227\9\248\68\98\133\164\195\218\3\41")), _0x0102, 180) end
+            local mc = veh.VehicleMovementComponent or veh.MovementComponent or veh.VehicleMovement
+            if valid(mc) then dumpSub("VEH.MovementComponent", mc, 180) end
         end)
 
         -- Пример компонентов дверей / капота / бампера (по 1 штуке каждого типа)
         pcall(function()
-            local _0x0103 = _0x00f2.CachedHingedParts
-            if _0x0103 then
-                local _0x0104, _0x0105 = pcall(function() return _0x0103:GetArrayNum() end)
-                _0x00f0[#_0x00f0 + 1] = (__tsG_c("\63\146\178\210\213\43\58\93\99\152\214\248\29\58\89\93\158\195\220\250\25\37\86\135\169\200\149\189\35\74\98\82")) .. tostring(_0x0104 and _0x0105 or (__tsG_c("\154\199\231"))) .. (__tsG_c("\94\117\178\210\242"))
-                if _0x0104 and type(_0x0105) == (__tsG_c("\163\202\226\247\26\71")) and _0x0105 > 0 then
-                    local _0x0106 = _0x0103[1]
-                    if type(_0x0106) == (__tsG_c("\170\200\218\7\25\54\105\118")) and _0x0106.get then _0x0106 = _0x0106:get() end
-                    if _0x003a(_0x0106) then _0x00fa((__tsG_c("\139\154\189\195\248\54\88\125\154\185\189\254\35\60\90\121\133\182\231\9\40\48\38\114")), _0x0106, 140) end
+            local hpArr = veh.CachedHingedParts
+            if hpArr then
+                local okN, n = pcall(function() return hpArr:GetArrayNum() end)
+                out[#out + 1] = "\n=== VEH.CachedHingedParts (num=" .. tostring(okN and n or "err") .. ") ==="
+                if okN and type(n) == "number" and n > 0 then
+                    local p1 = hpArr[1]
+                    if type(p1) == "userdata" and p1.get then p1 = p1:get() end
+                    if valid(p1) then dumpSub("VEH.CachedHingedParts[1]", p1, 140) end
                 end
             end
         end)
-        pcall(function() if _0x003a(_0x00f2.door_lf_dummy) then _0x00fa((__tsG_c("\139\154\189\195\25\68\100\135\148\193\219\244\25\74\98\130\174\117\157\217\36\68\103\88\164\194\229\4\35\58\99\137\94")), _0x00f2.door_lf_dummy, 140) end end)
-        pcall(function() if _0x003a(_0x00f2.bump_front_dummy) then _0x00fa((__tsG_c("\139\154\189\195\23\74\98\133\148\187\231\4\35\73\84\121\170\194\226\14\213\253\57\122\169\182\216\253\22\55\97\122\133\182\231\9\222")), _0x00f2.bump_front_dummy, 140) end end)
+        pcall(function() if valid(veh.door_lf_dummy) then dumpSub("VEH.door_lf_dummy (DoorComponent)", veh.door_lf_dummy, 140) end end)
+        pcall(function() if valid(veh.bump_front_dummy) then dumpSub("VEH.bump_front_dummy (DetachablePart)", veh.bump_front_dummy, 140) end end)
 
         -- Дамп всех НЕ-VehiclePartMeshComponent свойств самого актора veh
-        local _0x0107 = { seen = _0x00f9, list = {} }
+        local extraSubs = { seen = seenComp, list = {} }
         pcall(function()
-            local _0x0108 = _0x00f2:GetAddress()
-            if _0x0108 and _0x0108 ~= 0 then _0x00f9[_0x0108] = true end
+            local va = veh:GetAddress()
+            if va and va ~= 0 then seenComp[va] = true end
         end)
-        _0x00c9(_0x00f0, (__tsG_c("\139\154\189\222\248\33\58\116\118\152\201\228\7\52\67\100\131\180\194\218\8\29\84\104\138\151\200")), _0x00f2, false, 180, _0x0107)
-        for _0x0109 = 1, _0x0006(#_0x0107.list, 12) do
-            _0x00c9(_0x00f0, _0x0107.list[_0x0109].label, _0x0107.list[_0x0109].obj, false, 120, nil)
+        dumpObjectReflection(out, "VEHICLE_ACTOR_NON_MESH_SUBS", veh, false, 180, extraSubs)
+        for j = 1, min(#extraSubs.list, 12) do
+            dumpObjectReflection(out, extraSubs.list[j].label, extraSubs.list[j].obj, false, 120, nil)
         end
     end
 
     -- 2. КЛЮЧЕВОЕ: дамп записи VehiclePool.Items[vehNetId] (VehicleHandle / сетевое состояние машины!)
-    _0x00f0[#_0x00f0 + 1] = (__tsG_c(""))
-    _0x00f0[#_0x00f0 + 1] = (__tsG_c("\114\146\178\181\11\26\61\94\120\161\186\244\5\36\68\97\85\154\195\233\7\46\21\61\131\186\233\12\36\71\96\94\121\146")) .. tostring(_0x00f4) .. (__tsG_c("\94\117\178\210\242"))
-    local _0x010a = _0x0042((__tsG_c("\139\186\221\254\24\65\90\101\164\196\225")), os and os.clock and os.clock() or 0.0)
-    if _0x003a(_0x010a) then
-        local _0x010b, _0x010c = pcall(function() return _0x010a.Items end)
-        if _0x010b and _0x010c then
-            local _0x010d, _0x010e, _0x010f, _0x0110 = nil, nil, nil, 0
+    out[#out + 1] = ""
+    out[#out + 1] = "=== VEHICLE_POOL ENTRY (NetworkID=" .. tostring(vehNetId) .. ") ==="
+    local vpool = findLiveObject("VehiclePool", os and os.clock and os.clock() or 0.0)
+    if valid(vpool) then
+        local okI, items = pcall(function() return vpool.Items end)
+        if okI and items then
+            local matchedHandle, firstHandle, firstId, totalCnt = nil, nil, nil, 0
             pcall(function()
-                _0x010c:ForEach(function(_0x0111, _0x0112)
-                    if _0x0110 >= 512 then return end
-                    _0x0110 = _0x0110 + 1
-                    local _0x0113 = (type(_0x0111) == (__tsG_c("\163\202\226\247\26\71"))) and _0x0111 or (_0x0111 and _0x0111.get and _0x0111:get())
-                    local _0x0114 = (type(_0x0112) == (__tsG_c("\170\200\218\7\25\54\105\118")) and _0x0112.get) and _0x0112:get() or _0x0112
-                    if _0x003a(_0x0114) then
-                        if not _0x010e then _0x010e = _0x0114; _0x010f = _0x0113 end
-                        if _0x0113 == _0x00f4 then _0x010d = _0x0114 end
+                items:ForEach(function(k, v)
+                    if totalCnt >= 512 then return end
+                    totalCnt = totalCnt + 1
+                    local id = (type(k) == "number") and k or (k and k.get and k:get())
+                    local h = (type(v) == "userdata" and v.get) and v:get() or v
+                    if valid(h) then
+                        if not firstHandle then firstHandle = h; firstId = id end
+                        if id == vehNetId then matchedHandle = h end
                     end
                 end)
             end)
-            _0x00f0[#_0x00f0 + 1] = string.format((__tsG_c("\85\117\203\250\29\62\88\129\154\165\228\4\33\3\62\137\154\194\232\181\24\68\106\131\169\146\154\249\225\245\98\118\169\184\221\250\25\18\26\136\97\117\219\254\39\72\105\94\153\146\154\8")),
-                _0x0110, tostring(_0x010d ~= nil), tostring(_0x010f))
-            local _0x0115 = _0x010d or _0x010e
-            if _0x003a(_0x0115) then
-                local _0x0116 = { seen = {}, list = {} }
-                _0x00c9(_0x00f0, (__tsG_c("\139\154\189\222\248\33\58\116\133\164\196\225\20\29\54\99\121\161\186\240")) .. tostring(_0x010d and _0x00f4 or _0x010f) .. (__tsG_c("\146")), _0x0115, false, 260, _0x0116)
-                for _0x0117 = 1, _0x0006(#_0x0116.list, 10) do
-                    _0x00c9(_0x00f0, _0x0116.list[_0x0117].label, _0x0116.list[_0x0117].obj, false, 140, nil)
+            out[#out + 1] = string.format("  VehiclePool.Items count=%d, matched=%s, firstId=%s",
+                totalCnt, tostring(matchedHandle ~= nil), tostring(firstId))
+            local targetH = matchedHandle or firstHandle
+            if valid(targetH) then
+                local hSubs = { seen = {}, list = {} }
+                dumpObjectReflection(out, "VEHICLE_POOL_HANDLE[" .. tostring(matchedHandle and vehNetId or firstId) .. "]", targetH, false, 260, hSubs)
+                for j = 1, min(#hSubs.list, 10) do
+                    dumpObjectReflection(out, hSubs.list[j].label, hSubs.list[j].obj, false, 140, nil)
                 end
             end
         else
-            _0x00f0[#_0x00f0 + 1] = (__tsG_c("\85\117\203\250\29\62\88\129\154\165\228\4\33\3\62\137\154\194\232\181\42\67\103\122\150\185\214\247\33\58"))
+            out[#out + 1] = "  VehiclePool.Items unreadable"
         end
     else
-        _0x00f0[#_0x00f0 + 1] = (__tsG_c("\85\117\203\250\29\62\88\129\154\165\228\4\33\245\99\132\169\117\219\4\42\67\89"))
+        out[#out + 1] = "  VehiclePool not found"
     end
 
     -- 3. Список всех HassleOnline GameInstanceSubsystem и UserInterfaceDataModel (ищем HUD HP машины / RPC)
-    _0x00f0[#_0x00f0 + 1] = (__tsG_c(""))
-    _0x00f0[#_0x00f0 + 1] = (__tsG_c("\114\146\178\181\253\22\72\104\129\154\212\228\3\33\62\99\122\117\200\234\247\40\78\104\137\154\194\232\213\18\50\82"))
+    out[#out + 1] = ""
+    out[#out + 1] = "=== HASSLE_ONLINE SUBSYSTEMS ==="
     pcall(function()
-        local _0x0118, _0x0119 = pcall(FindAllOf, (__tsG_c("\124\182\226\250\254\67\104\137\150\195\216\250\8\74\87\136\174\200\233\250\34")))
-        if _0x0118 and type(_0x0119) == (__tsG_c("\169\182\215\1\26")) then
-            for _0x011a = 1, _0x0006(#_0x0119, 128) do
-                local _0x011b = _0x0119[_0x011a]
-                if _0x003a(_0x011b) and not _0x003e(_0x011b) then
-                    local _0x011c = _0x00a3(_0x011b)
-                    if _0x011c:find((__tsG_c("\125\182\232\8\33\58\68\131\161\190\227\250")), 1, true) then
-                        _0x00f0[#_0x00f0 + 1] = (__tsG_c("\85\117\200\234\247\40\78\104\111\117")) .. _0x011c .. (__tsG_c("\85\209\149")) .. _0x009f(_0x011b)
-                        if _0x00b6(_0x011c) or _0x011c:lower():find((__tsG_c("\163\186\233")), 1, true) or _0x011c:lower():find((__tsG_c("\167\197\216")), 1, true) or _0x011c:lower():find((__tsG_c("\168\206\227\248")), 1, true) then
-                            _0x00c9(_0x00f0, (__tsG_c("\136\170\183\232\14\40\47")) .. _0x011c, _0x011b, true, 120, nil)
+        local okS, slist = pcall(FindAllOf, "GameInstanceSubsystem")
+        if okS and type(slist) == "table" then
+            for i = 1, min(#slist, 128) do
+                local s = slist[i]
+                if valid(s) and not isDefaultObj(s) then
+                    local cn = safeClassName(s)
+                    if cn:find("HassleOnline", 1, true) then
+                        out[#out + 1] = "  SUBSYS: " .. cn .. " | " .. safeFullName(s)
+                        if matchesVehKeyword(cn) or cn:lower():find("net", 1, true) or cn:lower():find("rpc", 1, true) or cn:lower():find("sync", 1, true) then
+                            dumpObjectReflection(out, "SUBSYS:" .. cn, s, true, 120, nil)
                         end
                     end
                 end
@@ -787,33 +791,33 @@ function _0x0001.dumpVehicleDiagnostics(_0x00ee, _0x00ef)
         end
     end)
 
-    _0x00f0[#_0x00f0 + 1] = (__tsG_c(""))
+    out[#out + 1] = ""
     -- 2.5. Дамп элементов GameNetworkSubsystem.RPCHandlers
-    _0x00f0[#_0x00f0 + 1] = (__tsG_c(""))
-    _0x00f0[#_0x00f0 + 1] = (__tsG_c("\114\146\178\181\252\22\66\90\148\163\186\233\12\36\71\96\148\168\202\215\8\46\72\105\122\162\149\231\5\24\61\118\163\185\225\250\39\72\21\82\114\146"))
+    out[#out + 1] = ""
+    out[#out + 1] = "=== GAME_NETWORK_SUBSYSTEM RPCHandlers ==="
     pcall(function()
-        local _0x011d = _0x0042((__tsG_c("\124\182\226\250\3\58\105\140\164\199\224\232\42\55\104\142\168\201\218\2")), os and os.clock and os.clock() or 0.0)
-        if _0x003a(_0x011d) then
-            _0x00f0[#_0x00f0 + 1] = (__tsG_c("\85\117\182\217\249\39\21\92\150\194\218\227\26\73\108\132\167\192\200\10\23\72\110\136\169\186\226\207\213")) .. _0x00f5(_0x011d)
-            local _0x011e = _0x011d.RPCHandlers
-            if _0x011e then
-                local _0x011f, _0x0120 = pcall(function() return _0x011e:GetArrayNum() end)
-                local _0x0121 = (_0x011f and type(_0x0120) == (__tsG_c("\163\202\226\247\26\71"))) and _0x0006(_0x0120, 64) or 0
-                _0x00f0[#_0x00f0 + 1] = (__tsG_c("\85\117\199\229\248\29\86\131\153\193\218\7\40\245\88\132\170\195\233\181\242\245")) .. tostring(_0x0121)
-                local _0x0122 = 0
+        local gns = findLiveObject("GameNetworkSubsystem", os and os.clock and os.clock() or 0.0)
+        if valid(gns) then
+            out[#out + 1] = "  ADDR GameNetworkSubsystem: " .. hexAddr(gns)
+            local arr = gns.RPCHandlers
+            if arr then
+                local okN, n = pcall(function() return arr:GetArrayNum() end)
+                local cap = (okN and type(n) == "number") and min(n, 64) or 0
+                out[#out + 1] = "  RPCHandlers count = " .. tostring(cap)
+                local idxR = 0
                 pcall(function()
-                    _0x011e:ForEach(function(_0x0123, _0x0124)
-                        _0x0122 = _0x0122 + 1
-                        if _0x0122 > 64 then return end
-                        local _0x0125 = (type(_0x0124) == (__tsG_c("\170\200\218\7\25\54\105\118")) and _0x0124.get) and _0x0124:get() or _0x0124
-                        if _0x003a(_0x0125) then
-                            local _0x0126 = _0x00a3(_0x0125)
-                            _0x00f0[#_0x00f0 + 1] = string.format((__tsG_c("\85\117\208\186\25\50\21\58\168\117\157\186\40\254")), _0x0122, _0x0126, _0x00f5(_0x0125))
-                            if _0x00b6(_0x0126) then
-                                _0x00c9(_0x00f0, (__tsG_c("\135\165\184\244\253\22\67\89\129\154\199\207")) .. _0x0126, _0x0125, false, 80, nil)
+                    arr:ForEach(function(_, elem)
+                        idxR = idxR + 1
+                        if idxR > 64 then return end
+                        local h = (type(elem) == "userdata" and elem.get) and elem:get() or elem
+                        if valid(h) then
+                            local cn = safeClassName(h)
+                            out[#out + 1] = string.format("  [%d] %s (%s)", idxR, cn, hexAddr(h))
+                            if matchesVehKeyword(cn) then
+                                dumpObjectReflection(out, "RPC_HANDLER:" .. cn, h, false, 80, nil)
                             end
                         else
-                            _0x00f0[#_0x00f0 + 1] = string.format((__tsG_c("\85\117\208\186\25\50\21\135\150\204\178\186\40")), _0x0122, _0x00a9(_0x0125))
+                            out[#out + 1] = string.format("  [%d] raw=%s", idxR, formatLiveVal(h))
                         end
                     end)
                 end)
@@ -821,37 +825,37 @@ function _0x0001.dumpVehicleDiagnostics(_0x00ee, _0x00ef)
         end
     end)
 
-    _0x00f0[#_0x00f0 + 1] = (__tsG_c("\114\146\178\181\253\22\72\104\129\154\212\228\3\33\62\99\122\117\202\222\213\25\54\105\118\117\194\228\249\26\65\104\85\146\178\210"))
+    out[#out + 1] = "=== HASSLE_ONLINE UI DATA MODELS ==="
     pcall(function()
-        local _0x0127, _0x0128 = pcall(FindAllOf, (__tsG_c("\138\200\218\7\254\67\105\122\167\187\214\248\26\25\86\137\150\162\228\249\26\65")))
-        if _0x0127 and type(_0x0128) == (__tsG_c("\169\182\215\1\26")) then
-            for _0x0129 = 1, _0x0006(#_0x0128, 128) do
-                local _0x012a = _0x0128[_0x0129]
-                if _0x003a(_0x012a) and not _0x003e(_0x012a) then
-                    local _0x012b = _0x00a3(_0x012a)
-                    _0x00f0[#_0x00f0 + 1] = (__tsG_c("\85\117\194\228\249\26\65\79\85")) .. _0x012b
-                    if _0x00b6(_0x012b) or _0x012b:lower():find((__tsG_c("\168\197\218\250\25")), 1, true) or _0x012b:lower():find((__tsG_c("\157\202\217")), 1, true) then
-                        _0x00c9(_0x00f0, (__tsG_c("\130\164\185\218\1\15")) .. _0x012b, _0x012a, false, 80, nil)
+        local okM, mlist = pcall(FindAllOf, "UserInterfaceDataModel")
+        if okM and type(mlist) == "table" then
+            for i = 1, min(#mlist, 128) do
+                local m = mlist[i]
+                if valid(m) and not isDefaultObj(m) then
+                    local cn = safeClassName(m)
+                    out[#out + 1] = "  MODEL: " .. cn
+                    if matchesVehKeyword(cn) or cn:lower():find("speed", 1, true) or cn:lower():find("hud", 1, true) then
+                        dumpObjectReflection(out, "MODEL:" .. cn, m, false, 80, nil)
                     end
                 end
             end
         end
     end)
 
-    local _0x012c = (type(_0x00ef) == (__tsG_c("\168\201\231\254\35\60")) and _0x00ef ~= (__tsG_c(""))) and _0x00ef or (__tsG_c(""))
-    local _0x012d = _0x012c .. (__tsG_c("\171\186\221\244\25\74\98\133\99\201\237\9"))
-    local _0x012e = io.open(_0x012d, (__tsG_c("\172")))
-    if not _0x012e then
-        _0x012d = (__tsG_c("\171\186\221\244\25\74\98\133\99\201\237\9"))
-        _0x012e = io.open(_0x012d, (__tsG_c("\172")))
+    local dir = (type(modDir) == "string" and modDir ~= "") and modDir or ""
+    local path = dir .. "veh_dump.txt"
+    local f = io.open(path, "w")
+    if not f then
+        path = "veh_dump.txt"
+        f = io.open(path, "w")
     end
-    if _0x012e then
-        _0x012e:write(table.concat(_0x00f0, (__tsG_c("\63"))) .. (__tsG_c("\63")))
-        _0x012e:close()
-        print((__tsG_c("\144\201\232\10\32\62\110\132\162\190\210\181\11\58\93\126\152\193\218\181\25\62\86\124\163\196\232\9\30\56\21\121\170\194\229\181\43\7\21\136\150\203\218\249\213\2\51\53")) .. tostring(_0x012d) .. (__tsG_c("\85\125")) .. tostring(#_0x00f0) .. (__tsG_c("\85\193\222\3\26\72\30\31")))
-        return true, _0x012d
+    if f then
+        f:write(table.concat(out, "\n") .. "\n")
+        f:close()
+        print("[tsukiyomi] Vehicle diagnostic dump v2 saved -> " .. tostring(path) .. " (" .. tostring(#out) .. " lines)\n")
+        return true, path
     end
-    print((__tsG_c("\144\201\232\10\32\62\110\132\162\190\210\181\251\54\94\129\154\185\149\9\36\245\108\135\158\201\218\181\43\58\93\116\153\202\226\5\227\73\109\137\63")))
+    print("[tsukiyomi] Failed to write veh_dump.txt\n")
     return false, nil
 end
 
@@ -859,185 +863,185 @@ end
 --   1) Визуал и дым в Lua (исправлены баги с пропаданием капота и вывернутой дверью).
 --   2) Реальный C++ 1000 HP + авто-скан смещений через локальный x64-хелпер Tools/VehRepairHelper.exe
 --      (общение через файлы veh_cmd.txt / veh_res.txt / veh_helper.alive без консоли и фризов).
-local _0x012f = {
-    (__tsG_c("\172\190\227\249\40\56\103\122\154\195\212\249\42\66\98\142")), (__tsG_c("\153\196\228\7\20\65\91\116\153\202\226\2\46")), (__tsG_c("\153\196\228\7\20\71\91\116\153\202\226\2\46")),
-    (__tsG_c("\153\196\228\7\20\65\103\116\153\202\226\2\46")), (__tsG_c("\153\196\228\7\20\71\103\116\153\202\226\2\46")), (__tsG_c("\151\196\228\9\20\57\106\130\162\206")),
-    (__tsG_c("\151\196\227\3\26\73\84\121\170\194\226\14")), (__tsG_c("\151\202\226\5\20\59\103\132\163\201\212\249\42\66\98\142")), (__tsG_c("\151\202\226\5\20\71\90\118\167\180\217\10\34\66\110")),
+local DETACHABLE_PART_PROPS = {
+    "windscreen_dummy", "door_lf_dummy", "door_rf_dummy",
+    "door_lr_dummy", "door_rr_dummy", "boot_dummy",
+    "bonnet_dummy", "bump_front_dummy", "bump_rear_dummy",
 }
-local _0x0130 = {
-    (__tsG_c("\153\196\228\7\20\65\91\116\153\202\226\2\46")), (__tsG_c("\153\196\228\7\20\71\91\116\153\202\226\2\46")), (__tsG_c("\153\196\228\7\20\65\103\116\153\202\226\2\46")),
-    (__tsG_c("\153\196\228\7\20\71\103\116\153\202\226\2\46")), (__tsG_c("\151\196\228\9\20\57\106\130\162\206")), (__tsG_c("\151\196\227\3\26\73\84\121\170\194\226\14")),
+local HINGED_PART_PROPS = {
+    "door_lf_dummy", "door_rf_dummy", "door_lr_dummy",
+    "door_rr_dummy", "boot_dummy", "bonnet_dummy",
 }
 
-local function _0x0131(_0x0132)
-    if not _0x003a(_0x0132) then return 0 end
-    local _0x0133, _0x0134 = pcall(function() return _0x0132:GetAddress() end)
-    return (_0x0133 and type(_0x0134) == (__tsG_c("\163\202\226\247\26\71"))) and _0x0134 or 0
+local function objAddr(o)
+    if not valid(o) then return 0 end
+    local ok, a = pcall(function() return o:GetAddress() end)
+    return (ok and type(a) == "number") and a or 0
 end
 
-local function _0x0135(_0x0136)
-    if not _0x003a(_0x0136) then return nil, nil end
-    local _0x0137, _0x0138 = nil, nil
+local function readCompRelTransform(comp)
+    if not valid(comp) then return nil, nil end
+    local loc, rot = nil, nil
     pcall(function()
-        local _0x0139 = _0x0136.RelativeLocation
-        if _0x0139 and _0x000e(_0x0139.X) and _0x000e(_0x0139.Y) and _0x000e(_0x0139.Z) then
-            _0x0137 = { X = _0x0139.X, Y = _0x0139.Y, Z = _0x0139.Z }
+        local l = comp.RelativeLocation
+        if l and isFinite(l.X) and isFinite(l.Y) and isFinite(l.Z) then
+            loc = { X = l.X, Y = l.Y, Z = l.Z }
         end
     end)
     pcall(function()
-        local _0x013a = _0x0136.RelativeRotation
-        if _0x013a and _0x000e(_0x013a.Pitch) and _0x000e(_0x013a.Yaw) and _0x000e(_0x013a.Roll) then
-            _0x0138 = { Pitch = _0x013a.Pitch, Yaw = _0x013a.Yaw, Roll = _0x013a.Roll }
+        local r = comp.RelativeRotation
+        if r and isFinite(r.Pitch) and isFinite(r.Yaw) and isFinite(r.Roll) then
+            rot = { Pitch = r.Pitch, Yaw = r.Yaw, Roll = r.Roll }
         end
     end)
-    return _0x0137, _0x0138
+    return loc, rot
 end
 
-local function _0x013b(_0x013c)
-    if not _0x003a(_0x013c) then return nil, nil end
-    local _0x013d = nil
+local function getArchetypeTransform(comp)
+    if not valid(comp) then return nil, nil end
+    local tpl = nil
     pcall(function()
-        if type(_0x013c.GetArchetype) == (__tsG_c("\155\202\227\248\41\62\100\131")) then
-            local _0x013e = _0x013c:GetArchetype()
-            if _0x003a(_0x013e) and _0x013e ~= _0x013c then _0x013d = _0x013e end
+        if type(comp.GetArchetype) == "function" then
+            local a = comp:GetArchetype()
+            if valid(a) and a ~= comp then tpl = a end
         end
     end)
-    if _0x003a(_0x013d) then
-        return _0x0135(_0x013d)
+    if valid(tpl) then
+        return readCompRelTransform(tpl)
     end
     return nil, nil
 end
 
-local function _0x013f(_0x0140, _0x0141, _0x0142)
-    if not _0x003a(_0x0140) then return end
-    local _0x0143 = _0x0131(_0x0140)
-    if _0x0143 ~= 0 then
-        if _0x0141[_0x0143] then return end
-        _0x0141[_0x0143] = true
+local function restoreSinglePart(part, seenParts, isHinged)
+    if not valid(part) then return end
+    local pAddr = objAddr(part)
+    if pAddr ~= 0 then
+        if seenParts[pAddr] then return end
+        seenParts[pAddr] = true
     end
 
     -- 1. Для дверей, капота и багажника сбрасываем поворот петли на закрытый (чинит вывернутую дверь!)
-    if _0x0142 then
+    if isHinged then
         pcall(function()
-            local _0x0144, _0x0145 = _0x013b(_0x0140)
-            local _0x0146 = _0x0145 or { Pitch = 0.0, Yaw = 0.0, Roll = 0.0 }
-            _0x0140:K2_SetRelativeRotation(_0x0146, false, {}, true)
+            local _, tplRot = getArchetypeTransform(part)
+            local targetRot = tplRot or { Pitch = 0.0, Yaw = 0.0, Roll = 0.0 }
+            part:K2_SetRelativeRotation(targetRot, false, {}, true)
         end)
     end
 
     pcall(function()
-        local _0x0147 = _0x0140.ActiveVisuals
-        local _0x0148 = _0x0140.OriginalVisuals
-        local _0x0149 = (_0x0147 and _0x003a(_0x0147.IntactMesh)) and _0x0147.IntactMesh
-            or ((_0x0148 and _0x003a(_0x0148.IntactMesh)) and _0x0148.IntactMesh or nil)
-        local _0x014a = (_0x0147 and _0x003a(_0x0147.DamagedMesh)) and _0x0147.DamagedMesh or nil
-        local _0x014b = _0x003a(_0x0140.DetachedMesh) and _0x0140.DetachedMesh or nil
-        local _0x014c = _0x003a(_0x0140.InitialAttachParent) and _0x0140.InitialAttachParent or nil
+        local av = part.ActiveVisuals
+        local ov = part.OriginalVisuals
+        local intact = (av and valid(av.IntactMesh)) and av.IntactMesh
+            or ((ov and valid(ov.IntactMesh)) and ov.IntactMesh or nil)
+        local damaged = (av and valid(av.DamagedMesh)) and av.DamagedMesh or nil
+        local detached = valid(part.DetachedMesh) and part.DetachedMesh or nil
+        local initParent = valid(part.InitialAttachParent) and part.InitialAttachParent or nil
 
-        local _0x014d = _0x0131(_0x0149)
-        local _0x014e = _0x0131(_0x014a)
-        local _0x014f = _0x0131(_0x014b)
+        local intactAddr = objAddr(intact)
+        local damagedAddr = objAddr(damaged)
+        local detachedAddr = objAddr(detached)
 
         -- Запоминаем заводской трансформ, пока деталь ещё целая и не оторвана
-        if _0x003a(_0x0149) and _0x014d ~= 0 and _0x014f == 0 and not _0x0039.vehOrigPartTf[_0x014d] then
-            local _0x0150, _0x0151 = _0x0135(_0x0149)
-            local _0x0152 = nil
-            pcall(function() _0x0152 = _0x0149:GetAttachParent() end)
-            if _0x0150 then
-                _0x0039.vehOrigPartTf[_0x014d] = { parent = _0x0152, loc = _0x0150, rot = _0x0151 }
+        if valid(intact) and intactAddr ~= 0 and detachedAddr == 0 and not R.vehOrigPartTf[intactAddr] then
+            local curLoc, curRot = readCompRelTransform(intact)
+            local curParent = nil
+            pcall(function() curParent = intact:GetAttachParent() end)
+            if curLoc then
+                R.vehOrigPartTf[intactAddr] = { parent = curParent, loc = curLoc, rot = curRot }
             end
         end
 
-        if _0x003a(_0x0149) then
+        if valid(intact) then
             -- Если деталь оторвалась (DetachedMesh == IntactMesh, как на bonnet_dummy):
             -- НИКОГДА не обнуляем координаты относительно VehicleMesh (это уносило капот в центр кузова)!
             -- Восстанавливаем сохранённый/архетипный трансформ, либо крепим к самому part (*_dummy) в (0,0,0).
-            if _0x014f ~= 0 and _0x014f == _0x014d then
-                pcall(function() _0x0149:SetSimulatePhysics(false) end)
-                pcall(function() _0x0149:SetCollisionEnabled(0) end)
+            if detachedAddr ~= 0 and detachedAddr == intactAddr then
+                pcall(function() intact:SetSimulatePhysics(false) end)
+                pcall(function() intact:SetCollisionEnabled(0) end)
 
-                local _0x0153 = _0x0039.vehOrigPartTf[_0x014d]
-                local _0x0154, _0x0155 = _0x013b(_0x0149)
-                local _0x0156 = _0x0154 and (_0x0004(_0x0154.X) > 0.5 or _0x0004(_0x0154.Y) > 0.5 or _0x0004(_0x0154.Z) > 0.5)
+                local saved = R.vehOrigPartTf[intactAddr]
+                local tplLoc, tplRot = getArchetypeTransform(intact)
+                local hasNonZeroTpl = tplLoc and (abs(tplLoc.X) > 0.5 or abs(tplLoc.Y) > 0.5 or abs(tplLoc.Z) > 0.5)
 
-                if _0x0153 and _0x003a(_0x0153.parent) and _0x0153.loc then
-                    pcall(function() _0x0149:K2_AttachToComponent(_0x0153.parent, FName((__tsG_c("\131\196\227\250"))), 0, 0, 0, false) end)
+                if saved and valid(saved.parent) and saved.loc then
+                    pcall(function() intact:K2_AttachToComponent(saved.parent, FName("None"), 0, 0, 0, false) end)
                     pcall(function()
-                        _0x0149:K2_SetRelativeLocationAndRotation(
-                            _0x0153.loc,
-                            _0x0153.rot or { Pitch = 0.0, Yaw = 0.0, Roll = 0.0 },
+                        intact:K2_SetRelativeLocationAndRotation(
+                            saved.loc,
+                            saved.rot or { Pitch = 0.0, Yaw = 0.0, Roll = 0.0 },
                             false, {}, true
                         )
                     end)
-                elseif _0x0156 and _0x003a(_0x014c) then
-                    pcall(function() _0x0149:K2_AttachToComponent(_0x014c, FName((__tsG_c("\131\196\227\250"))), 0, 0, 0, false) end)
+                elseif hasNonZeroTpl and valid(initParent) then
+                    pcall(function() intact:K2_AttachToComponent(initParent, FName("None"), 0, 0, 0, false) end)
                     pcall(function()
-                        _0x0149:K2_SetRelativeLocationAndRotation(
-                            _0x0154,
-                            _0x0155 or { Pitch = 0.0, Yaw = 0.0, Roll = 0.0 },
+                        intact:K2_SetRelativeLocationAndRotation(
+                            tplLoc,
+                            tplRot or { Pitch = 0.0, Yaw = 0.0, Roll = 0.0 },
                             false, {}, true
                         )
                     end)
                 else
                     -- Крепим к самому *_dummy (он уже стоит точно на петле капота/двери/бампера!)
-                    pcall(function() _0x0149:K2_AttachToComponent(_0x0140, FName((__tsG_c("\131\196\227\250"))), 0, 0, 0, false) end)
+                    pcall(function() intact:K2_AttachToComponent(part, FName("None"), 0, 0, 0, false) end)
                     pcall(function()
-                        _0x0149:K2_SetRelativeLocationAndRotation(
+                        intact:K2_SetRelativeLocationAndRotation(
                             { X = 0.0, Y = 0.0, Z = 0.0 },
                             { Pitch = 0.0, Yaw = 0.0, Roll = 0.0 },
                             false, {}, true
                         )
                     end)
                 end
-                pcall(function() _0x0140.DetachedMesh = nil end)
+                pcall(function() part.DetachedMesh = nil end)
             end
-            pcall(function() _0x0149:SetVisibility(true, true) end)
+            pcall(function() intact:SetVisibility(true, true) end)
         end
 
-        if _0x003a(_0x014a) and (_0x014e == 0 or _0x014e ~= _0x014d) then
-            pcall(function() _0x014a:SetVisibility(false, true) end)
+        if valid(damaged) and (damagedAddr == 0 or damagedAddr ~= intactAddr) then
+            pcall(function() damaged:SetVisibility(false, true) end)
         end
-        if _0x003a(_0x014b) and (_0x014f == 0 or _0x014f ~= _0x014d) then
-            pcall(function() _0x014b:SetVisibility(false, true) end)
+        if valid(detached) and (detachedAddr == 0 or detachedAddr ~= intactAddr) then
+            pcall(function() detached:SetVisibility(false, true) end)
         end
     end)
 end
 
-local function _0x0157(_0x0158)
-    pcall(function() _0x0158.bIsEngineOn = true end)
+local function repairVehicleParts(veh)
+    pcall(function() veh.bIsEngineOn = true end)
 
     pcall(function()
-        local _0x0159 = _0x0158.EffectsComponent
-        if _0x003a(_0x0159) and _0x003a(_0x0159.BrokenEngineSmokeComponent) then
-            local _0x015a = _0x0159.BrokenEngineSmokeComponent
-            pcall(function() _0x015a:Deactivate() end)
-            pcall(function() _0x015a:SetPaused(true) end)
-            pcall(function() _0x015a:SetRenderingEnabled(false) end)
-            pcall(function() _0x015a:SetVisibility(false, true) end)
-            pcall(function() _0x015a:ResetSystem() end)
+        local eff = veh.EffectsComponent
+        if valid(eff) and valid(eff.BrokenEngineSmokeComponent) then
+            local smoke = eff.BrokenEngineSmokeComponent
+            pcall(function() smoke:Deactivate() end)
+            pcall(function() smoke:SetPaused(true) end)
+            pcall(function() smoke:SetRenderingEnabled(false) end)
+            pcall(function() smoke:SetVisibility(false, true) end)
+            pcall(function() smoke:ResetSystem() end)
         end
     end)
 
-    local _0x015b = {}
+    local seenParts = {}
     pcall(function()
-        local _0x015c = _0x0158.CachedHingedParts
-        if _0x015c then
-            local _0x015d, _0x015e = pcall(function() return _0x015c:GetArrayNum() end)
-            for _0x015f = 1, (_0x015d and type(_0x015e) == (__tsG_c("\163\202\226\247\26\71")) and _0x0006(_0x015e, 32) or 0) do
-                local _0x0160 = _0x015c[_0x015f]
-                if type(_0x0160) == (__tsG_c("\170\200\218\7\25\54\105\118")) and _0x0160.get then _0x0160 = _0x0160:get() end
-                _0x013f(_0x0160, _0x015b, true)
+        local parts = veh.CachedHingedParts
+        if parts then
+            local okN, n = pcall(function() return parts:GetArrayNum() end)
+            for i = 1, (okN and type(n) == "number" and min(n, 32) or 0) do
+                local p = parts[i]
+                if type(p) == "userdata" and p.get then p = p:get() end
+                restoreSinglePart(p, seenParts, true)
             end
         end
     end)
 
-    local _0x0161 = {}
-    for _0x0162 = 1, #_0x0130 do _0x0161[_0x0130[_0x0162]] = true end
-    for _0x0163 = 1, #_0x012f do
-        local _0x0164 = _0x012f[_0x0163]
-        local _0x0165, _0x0166 = pcall(function() return _0x0158[_0x0164] end)
-        if _0x0165 and _0x003a(_0x0166) then
-            _0x013f(_0x0166, _0x015b, _0x0161[_0x0164] == true)
+    local hingedSet = {}
+    for i = 1, #HINGED_PART_PROPS do hingedSet[HINGED_PART_PROPS[i]] = true end
+    for i = 1, #DETACHABLE_PART_PROPS do
+        local propName = DETACHABLE_PART_PROPS[i]
+        local okP, p = pcall(function() return veh[propName] end)
+        if okP and valid(p) then
+            restoreSinglePart(p, seenParts, hingedSet[propName] == true)
         end
     end
 end
@@ -1045,297 +1049,297 @@ end
 -- ========================================================================
 -- СВЯЗЬ С ЛОКАЛЬНЫМ ХЕЛПЕРОМ ПАМЯТИ (Tools/VehRepairHelper.exe)
 -- ========================================================================
-function _0x0001.getVehHelperStatus(_0x0167, _0x0168)
-    local _0x0169 = _0x0039.vehHelperStatus
-    local _0x016a = os and os.clock and os.clock() or 0.0
-    if not _0x0168 and (_0x016a - _0x0169.lastCheck) < 0.75 then
-        return _0x0169
+function Core.getVehHelperStatus(modDir, forceNow)
+    local st = R.vehHelperStatus
+    local now = os and os.clock and os.clock() or 0.0
+    if not forceNow and (now - st.lastCheck) < 0.75 then
+        return st
     end
-    _0x0169.lastCheck = _0x016a
-    _0x0169.alive = false
-    _0x0169.attached = false
-    _0x0169.accessDenied = false
-    _0x0169.isV6 = false
+    st.lastCheck = now
+    st.alive = false
+    st.attached = false
+    st.accessDenied = false
+    st.isV6 = false
 
-    local _0x016b = (type(_0x0167) == (__tsG_c("\168\201\231\254\35\60")) and _0x0167 ~= (__tsG_c(""))) and _0x0167 or (__tsG_c(""))
-    local _0x016c = io.open(_0x016b .. (__tsG_c("\171\186\221\244\29\58\97\133\154\199\163\246\33\62\107\122")), (__tsG_c("\167")))
-    if not _0x016c then return _0x0169 end
-    local _0x016d = _0x016c:read((__tsG_c("\95\193")))
-    _0x016c:close()
-    if type(_0x016d) ~= (__tsG_c("\168\201\231\254\35\60")) then return _0x0169 end
-    _0x016d = _0x016d:gsub((__tsG_c("\147\68\48\84")), (__tsG_c(""))):gsub((__tsG_c("\66\121")), (__tsG_c("")))
+    local dir = (type(modDir) == "string" and modDir ~= "") and modDir or ""
+    local f = io.open(dir .. "veh_helper.alive", "r")
+    if not f then return st end
+    local line = f:read("*l")
+    f:close()
+    if type(line) ~= "string" then return st end
+    line = line:gsub("^\239\187\191", ""):gsub("\r$", "")
 
-    local _0x016e, _0x016f, _0x0170, _0x0171, _0x0172, _0x0173 = _0x016d:match((__tsG_c("\147\125\154\249\224\254\113\61\144\179\241\242\224\254\113\61\144\179\241\242\224\254\113\61\144\179\241\242\224\254\113\61\144\179\241\242\224\254\113\61\99\127\158\185")))
-    local _0x0174 = tonumber(_0x016e)
-    local _0x0175 = os and os.time and os.time() or 0
-    if _0x0174 and _0x0175 > 0 and _0x0004(_0x0175 - _0x0174) <= 6 then
-        local _0x0176, _0x0177 = _0x0173, nil
-        if type(_0x0173) == (__tsG_c("\168\201\231\254\35\60")) then
-            local _0x0178, _0x0179 = _0x0173:match((__tsG_c("\147\125\208\243\49\50\32\62\177\125\208\243\49\50\32\62\89")))
-            if _0x0178 then _0x0176, _0x0177 = _0x0178, _0x0179 end
+    local tsStr, stateStr, _, hpCntStr, stepStr, restStr = line:match("^(%d+)|([^|]+)|([^|]+)|([^|]+)|([^|]+)|(.*)$")
+    local ts = tonumber(tsStr)
+    local curUnix = os and os.time and os.time() or 0
+    if ts and curUnix > 0 and abs(curUnix - ts) <= 6 then
+        local offStr, verTag = restStr, nil
+        if type(restStr) == "string" then
+            local o, v = restStr:match("^([^|]+)|([^|]+)$")
+            if o then offStr, verTag = o, v end
         end
-        _0x0169.alive = true
-        _0x0169.attached = (_0x016f == (__tsG_c("\118\169\201\214\248\29\58\89")))
-        _0x0169.accessDenied = (_0x016f == (__tsG_c("\118\152\184\218\8\40\84\89\122\163\190\218\249")))
-        _0x0169.isV6 = (_0x0177 == (__tsG_c("\171\140")) or _0x0177 == (__tsG_c("\171\139")))
-        _0x0169.hpCount = tonumber(_0x0171) or 0
-        _0x0169.scanStep = tonumber(_0x0172) or 0
-        _0x0169.offsetStr = (_0x0176 and _0x0176 ~= (__tsG_c(""))) and _0x0176 or (__tsG_c("\138\163\200\218\9"))
+        st.alive = true
+        st.attached = (stateStr == "ATTACHED")
+        st.accessDenied = (stateStr == "ACCESS_DENIED")
+        st.isV6 = (verTag == "v7" or verTag == "v6")
+        st.hpCount = tonumber(hpCntStr) or 0
+        st.scanStep = tonumber(stepStr) or 0
+        st.offsetStr = (offStr and offStr ~= "") and offStr or "UNSET"
 
         -- Если в фоне остался старый до-v6 хелпер с пустым оффсетом — отправляем QUIT не более 1 раза
-        if not _0x0169.isV6 and _0x0169.hpCount == 0 and not _0x0039.sentStaleQuit then
-            _0x0039.sentStaleQuit = true
-            local _0x017a = io.open(_0x016b .. (__tsG_c("\171\186\221\244\24\66\89\67\169\205\233")), (__tsG_c("\172")))
-            if _0x017a then _0x017a:write((__tsG_c("\134\170\190\233\191"))); _0x017a:close() end
+        if not st.isV6 and st.hpCount == 0 and not R.sentStaleQuit then
+            R.sentStaleQuit = true
+            local cf = io.open(dir .. "veh_cmd.txt", "w")
+            if cf then cf:write("QUIT\n"); cf:close() end
         end
     end
-    return _0x0169
+    return st
 end
 
-function _0x0001.sendVehHelperCmd(_0x017b, _0x017c, _0x017d)
-    local _0x017e = (type(_0x017c) == (__tsG_c("\168\201\231\254\35\60")) and _0x017c ~= (__tsG_c(""))) and _0x017c or (__tsG_c(""))
-    local _0x017f = _0x0001.getVehHelperStatus(_0x017e, true)
-    if not _0x017f.alive then
-        return false, (__tsG_c("\131\164\212\221\250\33\69\90\135"))
+function Core.sendVehHelperCmd(pc, modDir, cmd)
+    local dir = (type(modDir) == "string" and modDir ~= "") and modDir or ""
+    local st = Core.getVehHelperStatus(dir, true)
+    if not st.alive then
+        return false, "NO_HELPER"
     end
 
-    local _0x0180 = _0x017d
-    if _0x017d == (__tsG_c("\136\163\182\229\230")) or _0x017d == (__tsG_c("\136\163\182\229\231")) or _0x017d == (__tsG_c("\135\154\197\214\254\39")) then
-        local _0x0181 = _0x008e(_0x017b)
-        if not _0x003a(_0x0181) then
-            return false, (__tsG_c("\131\164\212\235\250\29\62\88\129\154"))
+    local payload = cmd
+    if cmd == "SNAP1" or cmd == "SNAP2" or cmd == "REPAIR" then
+        local veh = getLocalVehicle(pc)
+        if not valid(veh) then
+            return false, "NO_VEHICLE"
         end
-        local _0x0182 = _0x0131(_0x0181)
-        local _0x0183 = 0
-        pcall(function() if _0x003a(_0x0181.DamageComponent) then _0x0183 = _0x0131(_0x0181.DamageComponent) end end)
-        if _0x0182 == 0 and _0x0183 == 0 then
-            return false, (__tsG_c("\131\164\212\214\249\25\71"))
+        local vehAddr = objAddr(veh)
+        local dmgAddr = 0
+        pcall(function() if valid(veh.DamageComponent) then dmgAddr = objAddr(veh.DamageComponent) end end)
+        if vehAddr == 0 and dmgAddr == 0 then
+            return false, "NO_ADDR"
         end
-        _0x0180 = string.format((__tsG_c("\90\200\149\197\45\250\77\53\101\205\154\237")), _0x017d, _0x0182, _0x0183)
+        payload = string.format("%s 0x%X 0x%X", cmd, vehAddr, dmgAddr)
     end
 
-    pcall(function() os.remove(_0x017e .. (__tsG_c("\171\186\221\244\39\58\104\67\169\205\233"))) end)
-    local _0x0184 = io.open(_0x017e .. (__tsG_c("\171\186\221\244\24\66\89\67\169\205\233")), (__tsG_c("\172")))
-    if not _0x0184 then return false, (__tsG_c("\126\164\212\218\7\39")) end
-    _0x0184:write(_0x0180 .. (__tsG_c("\63")))
-    _0x0184:close()
-    _0x0039.vehHelperPending = true
-    _0x0039.vehHelperPollT = 0.0
-    return true, (__tsG_c("\136\154\195\233"))
+    pcall(function() os.remove(dir .. "veh_res.txt") end)
+    local f = io.open(dir .. "veh_cmd.txt", "w")
+    if not f then return false, "IO_ERR" end
+    f:write(payload .. "\n")
+    f:close()
+    R.vehHelperPending = true
+    R.vehHelperPollT = 0.0
+    return true, "SENT"
 end
 
-function _0x0001.pollVehHelperResult(_0x0185, _0x0186, _0x0187)
-    if not _0x0039.vehHelperPending then return nil end
-    if (_0x0187 - _0x0039.vehHelperPollT) < 0.06 then return nil end
-    _0x0039.vehHelperPollT = _0x0187
+function Core.pollVehHelperResult(modDir, accCol, now)
+    if not R.vehHelperPending then return nil end
+    if (now - R.vehHelperPollT) < 0.06 then return nil end
+    R.vehHelperPollT = now
 
-    local _0x0188 = (type(_0x0185) == (__tsG_c("\168\201\231\254\35\60")) and _0x0185 ~= (__tsG_c(""))) and _0x0185 or (__tsG_c(""))
-    local _0x0189 = io.open(_0x0188 .. (__tsG_c("\171\186\221\244\39\58\104\67\169\205\233")), (__tsG_c("\167")))
-    if not _0x0189 then return nil end
-    local _0x018a = _0x0189:read((__tsG_c("\95\193")))
-    _0x0189:close()
-    pcall(function() os.remove(_0x0188 .. (__tsG_c("\171\186\221\244\39\58\104\67\169\205\233"))) end)
-    _0x0039.vehHelperPending = false
+    local dir = (type(modDir) == "string" and modDir ~= "") and modDir or ""
+    local f = io.open(dir .. "veh_res.txt", "r")
+    if not f then return nil end
+    local line = f:read("*l")
+    f:close()
+    pcall(function() os.remove(dir .. "veh_res.txt") end)
+    R.vehHelperPending = false
 
-    if type(_0x018a) ~= (__tsG_c("\168\201\231\254\35\60")) or _0x018a == (__tsG_c("")) then return nil end
-    _0x018a = _0x018a:gsub((__tsG_c("\147\68\48\84")), (__tsG_c(""))):gsub((__tsG_c("\66\121")), (__tsG_c("")))
-    local _0x018b, _0x018c, _0x018d = _0x018a:match((__tsG_c("\147\125\208\243\49\50\32\62\177\125\208\243\49\50\32\62\177\125\163\191\222\249")))
-    if not _0x018d then _0x018d = _0x018a; _0x018b = (__tsG_c("\132\160")) end
-    local _0x018e = (_0x018b == (__tsG_c("\132\160"))) and (_0x0186 or _0x002a.hpHigh) or _0x002a.hpLow
-    _0x0001.pushToast(_0x018d, _0x018e, 3.2)
-    _0x0001.getVehHelperStatus(_0x0188, true)
-    return _0x018b, _0x018c, _0x018d
+    if type(line) ~= "string" or line == "" then return nil end
+    line = line:gsub("^\239\187\191", ""):gsub("\r$", "")
+    local kind, code, msg = line:match("^([^|]+)|([^|]+)|(.*)$")
+    if not msg then msg = line; kind = "OK" end
+    local col = (kind == "OK") and (accCol or COL.hpHigh) or COL.hpLow
+    Core.pushToast(msg, col, 3.2)
+    Core.getVehHelperStatus(dir, true)
+    return kind, code, msg
 end
 
-function _0x0001.repairVehicle(_0x018f, _0x0190)
-    local _0x0191 = _0x008e(_0x018f)
-    if not _0x003a(_0x0191) then return false, (__tsG_c("\131\164\212\235\250\29\62\88\129\154")) end
+function Core.repairVehicle(pc, modDir)
+    local veh = getLocalVehicle(pc)
+    if not valid(veh) then return false, "NO_VEHICLE" end
 
     -- 1. Визуал, дым, оторванный капот и вывернутые двери
-    _0x0157(_0x0191)
+    repairVehicleParts(veh)
 
     -- 2. Нативное C++ здоровье 1000 HP (если запущен хелпер и выполнен 2-шаговый скан)
-    local _0x0192 = _0x0001.getVehHelperStatus(_0x0190, true)
-    if _0x0192.alive and _0x0192.hpCount > 0 then
-        local _0x0193 = _0x0001.sendVehHelperCmd(_0x018f, _0x0190, (__tsG_c("\135\154\197\214\254\39")))
-        if _0x0193 then return true, (__tsG_c("\135\154\197\214\254\39\84\104\122\163\201")) end
-    elseif _0x0192.alive then
-        return true, (__tsG_c("\131\154\186\217\20\40\56\86\131"))
+    local st = Core.getVehHelperStatus(modDir, true)
+    if st.alive and st.hpCount > 0 then
+        local sent = Core.sendVehHelperCmd(pc, modDir, "REPAIR")
+        if sent then return true, "REPAIR_SENT" end
+    elseif st.alive then
+        return true, "NEED_SCAN"
     end
-    return true, (__tsG_c("\139\158\200\234\246\33\84\100\131\161\206"))
+    return true, "VISUAL_ONLY"
 end
 
-function _0x0001.flipVehicle(_0x0194)
-    local _0x0195 = _0x008e(_0x0194)
-    if not _0x003a(_0x0195) then return false end
-    local _0x0196 = pcall(function()
-        local _0x0197 = _0x0195:K2_GetActorRotation()
-        if not _0x0197 then return end
-        local _0x0198   = _0x0018(_0x0197.Yaw or 0.0)
-        local _0x0199  = _0x0004(_0x0018(_0x0197.Roll or 0.0))
-        local _0x019a = _0x0004(_0x0018(_0x0197.Pitch or 0.0))
-        local _0x019b   = _0x0195:K2_GetActorLocation()
-        if _0x019b and _0x000e(_0x019b.X) then
-            local _0x019c = (_0x0199 > 40.0 or _0x019a > 40.0) and 85.0 or 25.0
-            _0x0195:K2_SetActorLocation({ X = _0x019b.X, Y = _0x019b.Y, Z = _0x019b.Z + _0x019c }, false, {}, true)
+function Core.flipVehicle(pc)
+    local veh = getLocalVehicle(pc)
+    if not valid(veh) then return false end
+    local ok = pcall(function()
+        local rot = veh:K2_GetActorRotation()
+        if not rot then return end
+        local yaw   = normAngleDeg(rot.Yaw or 0.0)
+        local roll  = abs(normAngleDeg(rot.Roll or 0.0))
+        local pitch = abs(normAngleDeg(rot.Pitch or 0.0))
+        local loc   = veh:K2_GetActorLocation()
+        if loc and isFinite(loc.X) then
+            local lift = (roll > 40.0 or pitch > 40.0) and 85.0 or 25.0
+            veh:K2_SetActorLocation({ X = loc.X, Y = loc.Y, Z = loc.Z + lift }, false, {}, true)
         end
-        _0x0195:K2_SetActorRotation({ Pitch = 0.0, Yaw = _0x0198, Roll = 0.0 }, true)
-        local _0x019d = _0x0195.CollisionMesh
-        if _0x003a(_0x019d) then
-            pcall(function() _0x019d:SetPhysicsAngularVelocityInDegrees({ X = 0.0, Y = 0.0, Z = 0.0 }, false, FName((__tsG_c("\131\196\227\250")))) end)
+        veh:K2_SetActorRotation({ Pitch = 0.0, Yaw = yaw, Roll = 0.0 }, true)
+        local cm = veh.CollisionMesh
+        if valid(cm) then
+            pcall(function() cm:SetPhysicsAngularVelocityInDegrees({ X = 0.0, Y = 0.0, Z = 0.0 }, false, FName("None")) end)
         end
     end)
-    return _0x0196
+    return ok
 end
 
 -- ========================================================================
 -- ОРУЖИЕ: No Spread + Wallshot Range
 -- ========================================================================
-function _0x0001.applyWeaponMods(_0x019e)
-    local _0x019f = (_0x019e.wep_nospread == 1) or (_0x019e.aim_wallshot == 1)
-    if not _0x019f and not _0x0039.weaponModActive then return 0 end
+function Core.applyWeaponMods(S)
+    local anyMod = (S.wep_nospread == 1) or (S.aim_wallshot == 1)
+    if not anyMod and not R.weaponModActive then return 0 end
 
-    local _0x01a0, _0x01a1 = pcall(FindAllOf, (__tsG_c("\123\190\231\250\12\58\86\133\164\195\185\250\27\62\99\126\169\190\228\3")))
-    if not (_0x01a0 and type(_0x01a1) == (__tsG_c("\169\182\215\1\26"))) then return 0 end
+    local ok, defs = pcall(FindAllOf, "FireWeaponDefinition")
+    if not (ok and type(defs) == "table") then return 0 end
 
-    local _0x01a2 = 0
-    for _0x01a3 = 1, _0x0006(#_0x01a1, 48) do
-        local _0x01a4 = _0x01a1[_0x01a3]
-        if _0x003a(_0x01a4) and not _0x003e(_0x01a4) then
-            local _0x01a5, _0x01a6 = pcall(function() return _0x01a4:GetAddress() end)
-            if _0x01a5 and _0x01a6 and _0x01a6 ~= 0 then
+    local touched = 0
+    for i = 1, min(#defs, 48) do
+        local def = defs[i]
+        if valid(def) and not isDefaultObj(def) then
+            local okA, addr = pcall(function() return def:GetAddress() end)
+            if okA and addr and addr ~= 0 then
                 pcall(function()
-                    local _0x01a7 = _0x01a4.SkillLevels
-                    if not _0x01a7 then return end
-                    local _0x01a8, _0x01a9 = pcall(function() return _0x01a7:GetArrayNum() end)
-                    local _0x01aa = (_0x01a8 and type(_0x01a9) == (__tsG_c("\163\202\226\247\26\71"))) and _0x0006(_0x01a9, 16) or 0
-                    if _0x01aa <= 0 then return end
+                    local levels = def.SkillLevels
+                    if not levels then return end
+                    local okN, n = pcall(function() return levels:GetArrayNum() end)
+                    local cap = (okN and type(n) == "number") and min(n, 16) or 0
+                    if cap <= 0 then return end
 
-                    local _0x01ab = _0x0039.weaponOrig[_0x01a6]
-                    if not _0x01ab then _0x01ab = {}; _0x0039.weaponOrig[_0x01a6] = _0x01ab end
+                    local origTbl = R.weaponOrig[addr]
+                    if not origTbl then origTbl = {}; R.weaponOrig[addr] = origTbl end
 
-                    for _0x01ac = 1, _0x01aa do
-                        local _0x01ad = _0x01a7[_0x01ac]
-                        if _0x01ad then
-                            if type(_0x01ad) == (__tsG_c("\170\200\218\7\25\54\105\118")) and _0x01ad.get then _0x01ad = _0x01ad:get() end
-                            local _0x01ae = _0x01ab[_0x01ac]
-                            if not _0x01ae then
-                                _0x01ae = {
-                                    acc   = _0x000e(_0x01ad.Accuracy) and _0x01ad.Accuracy or 1.0,
-                                    range = _0x000e(_0x01ad.Range) and _0x01ad.Range or 5000.0,
+                    for k = 1, cap do
+                        local lv = levels[k]
+                        if lv then
+                            if type(lv) == "userdata" and lv.get then lv = lv:get() end
+                            local orig = origTbl[k]
+                            if not orig then
+                                orig = {
+                                    acc   = isFinite(lv.Accuracy) and lv.Accuracy or 1.0,
+                                    range = isFinite(lv.Range) and lv.Range or 5000.0,
                                 }
-                                _0x01ab[_0x01ac] = _0x01ae
+                                origTbl[k] = orig
                             end
-                            _0x01ad.Accuracy = (_0x019e.wep_nospread == 1) and _0x0007(_0x01ae.acc * 8.0, 50.0) or _0x01ae.acc
-                            _0x01ad.Range    = (_0x019e.aim_wallshot == 1) and _0x0007(_0x01ae.range, 30000.0) or _0x01ae.range
-                            _0x01a2 = _0x01a2 + 1
+                            lv.Accuracy = (S.wep_nospread == 1) and max(orig.acc * 8.0, 50.0) or orig.acc
+                            lv.Range    = (S.aim_wallshot == 1) and max(orig.range, 30000.0) or orig.range
+                            touched = touched + 1
                         end
                     end
                 end)
             end
         end
     end
-    _0x0039.weaponModActive = _0x019f
-    return _0x01a2
+    R.weaponModActive = anyMod
+    return touched
 end
 
-function _0x0001.resetWeaponMods(_0x01af)
-    _0x01af.wep_nospread = 0
-    _0x01af.wep_norecoil = 0
-    _0x0001.applyWeaponMods(_0x01af)
+function Core.resetWeaponMods(S)
+    S.wep_nospread = 0
+    S.wep_norecoil = 0
+    Core.applyWeaponMods(S)
 end
 
 -- ========================================================================
 -- СЕРВЕРНЫЕ ID + ДАЛЬНИЕ НИКИ (однократное зондирование полей -> 0 фризов)
 -- ========================================================================
-local _0x01b0 = { (__tsG_c("\131\182\226\250")), (__tsG_c("\133\193\214\14\26\71\67\118\162\186")), (__tsG_c("\131\190\216\0\35\54\98\122")), (__tsG_c("\131\190\216\0")), (__tsG_c("\121\190\232\5\33\54\110\99\150\194\218")), (__tsG_c("\120\189\214\7\22\56\105\122\167\163\214\2\26")) }
+local NAME_FIELDS = { "Name", "PlayerName", "Nickname", "Nick", "DisplayName", "CharacterName" }
 
-local function _0x01b1(_0x01b2)
-    if not _0x003a(_0x01b2) then return nil end
-    for _0x01b3 = 1, #_0x01b0 do
-        local _0x01b4 = _0x01b0[_0x01b3]
-        local _0x01b5, _0x01b6 = pcall(function() return _0x01b2[_0x01b4] end)
-        if _0x01b5 and _0x01b6 ~= nil then
-            local _0x01b7 = _0x0050(_0x01b6)
-            if _0x01b7 and #_0x01b7 >= 2 and #_0x01b7 <= 48 and not _0x01b7:find((__tsG_c("\121\186\219\246\42\65\105\116\148")), 1, true) then
-                return _0x01b4, _0x01b7
+local function probeNameFieldOnce(obj)
+    if not valid(obj) then return nil end
+    for i = 1, #NAME_FIELDS do
+        local f = NAME_FIELDS[i]
+        local ok, v = pcall(function() return obj[f] end)
+        if ok and v ~= nil then
+            local s = readFString(v)
+            if s and #s >= 2 and #s <= 48 and not s:find("Default__", 1, true) then
+                return f, s
             end
         end
     end
-    local _0x01b8, _0x01b9 = pcall(function() return _0x01b2.PlayerState end)
-    if _0x01b8 and _0x003a(_0x01b9) then
-        local _0x01ba, _0x01bb = pcall(function() return _0x01b9.PlayerNamePrivate end)
-        if _0x01ba and _0x01bb ~= nil then
-            local _0x01bc = _0x0050(_0x01bb)
-            if _0x01bc and #_0x01bc >= 2 and #_0x01bc <= 48 then return (__tsG_c("\148\180\197\232\20\52")), _0x01bc end
+    local okPs, ps = pcall(function() return obj.PlayerState end)
+    if okPs and valid(ps) then
+        local okPn, pn = pcall(function() return ps.PlayerNamePrivate end)
+        if okPn and pn ~= nil then
+            local s = readFString(pn)
+            if s and #s >= 2 and #s <= 48 then return "__PS__", s end
         end
     end
     return false, nil
 end
 
-local function _0x01bd(_0x01be, _0x01bf)
-    if not _0x01bf or not _0x003a(_0x01be) then return nil end
-    if _0x01bf == (__tsG_c("\148\180\197\232\20\52")) then
-        local _0x01c0, _0x01c1 = pcall(function() return _0x01be.PlayerState end)
-        if _0x01c0 and _0x003a(_0x01c1) then
-            local _0x01c2, _0x01c3 = pcall(function() return _0x01c1.PlayerNamePrivate end)
-            if _0x01c2 and _0x01c3 ~= nil then
-                local _0x01c4 = _0x0050(_0x01c3)
-                if _0x01c4 and #_0x01c4 >= 2 and #_0x01c4 <= 48 then return _0x01c4 end
+local function readKnownNameField(obj, fieldName)
+    if not fieldName or not valid(obj) then return nil end
+    if fieldName == "__PS__" then
+        local okPs, ps = pcall(function() return obj.PlayerState end)
+        if okPs and valid(ps) then
+            local okPn, pn = pcall(function() return ps.PlayerNamePrivate end)
+            if okPn and pn ~= nil then
+                local s = readFString(pn)
+                if s and #s >= 2 and #s <= 48 then return s end
             end
         end
         return nil
     end
-    local _0x01c5, _0x01c6 = pcall(function() return _0x01be[_0x01bf] end)
-    if _0x01c5 and _0x01c6 ~= nil then
-        local _0x01c7 = _0x0050(_0x01c6)
-        if _0x01c7 and #_0x01c7 >= 2 and #_0x01c7 <= 48 and not _0x01c7:find((__tsG_c("\121\186\219\246\42\65\105\116\148")), 1, true) then return _0x01c7 end
+    local ok, v = pcall(function() return obj[fieldName] end)
+    if ok and v ~= nil then
+        local s = readFString(v)
+        if s and #s >= 2 and #s <= 48 and not s:find("Default__", 1, true) then return s end
     end
     return nil
 end
 
-local function _0x01c8(_0x01c9)
-    local _0x01ca = _0x0042((__tsG_c("\133\193\214\14\26\71\69\132\164\193")), _0x01c9)
-    if not _0x003a(_0x01ca) then return end
-    local _0x01cb, _0x01cc = pcall(function() return _0x01ca.Items end)
-    if not (_0x01cb and _0x01cc) then return end
+local function refreshPlayerPoolIds(now)
+    local pool = findLiveObject("PlayerPool", now)
+    if not valid(pool) then return end
+    local okI, items = pcall(function() return pool.Items end)
+    if not (okI and items) then return end
 
-    local _0x01cd, _0x01ce = 0, nil
+    local count, sampleId = 0, nil
     pcall(function()
-        _0x01cc:ForEach(function(_0x01cf, _0x01d0)
-            if _0x01cd >= 512 then return end
-            local _0x01d1 = (type(_0x01cf) == (__tsG_c("\163\202\226\247\26\71"))) and _0x01cf or (_0x01cf and _0x01cf.get and _0x01cf:get())
-            local _0x01d2 = (type(_0x01d0) == (__tsG_c("\170\200\218\7\25\54\105\118")) and _0x01d0.get) and _0x01d0:get() or _0x01d0
-            if type(_0x01d1) == (__tsG_c("\163\202\226\247\26\71")) and _0x01d1 >= 0 and _0x003a(_0x01d2) then
-                _0x01cd = _0x01cd + 1
-                if not _0x01ce then _0x01ce = _0x01d1 end
-                local _0x01d3, _0x01d4 = pcall(function() return _0x01d2:GetAddress() end)
-                if _0x01d3 and _0x01d4 and _0x01d4 ~= 0 then _0x0039.idByHandleAddr[_0x01d4] = _0x01d1 end
+        items:ForEach(function(k, v)
+            if count >= 512 then return end
+            local id = (type(k) == "number") and k or (k and k.get and k:get())
+            local handle = (type(v) == "userdata" and v.get) and v:get() or v
+            if type(id) == "number" and id >= 0 and valid(handle) then
+                count = count + 1
+                if not sampleId then sampleId = id end
+                local okHA, hAddr = pcall(function() return handle:GetAddress() end)
+                if okHA and hAddr and hAddr ~= 0 then R.idByHandleAddr[hAddr] = id end
 
-                if not _0x0039.nameById[_0x01d1] then
-                    if _0x0039.handleNameField == nil then
-                        local _0x01d5, _0x01d6 = _0x01b1(_0x01d2)
-                        _0x0039.handleNameField = _0x01d5
-                        if _0x01d6 then _0x0039.nameById[_0x01d1] = _0x01d6 end
-                    elseif _0x0039.handleNameField ~= false then
-                        local _0x01d7 = _0x01bd(_0x01d2, _0x0039.handleNameField)
-                        if _0x01d7 then _0x0039.nameById[_0x01d1] = _0x01d7 end
+                if not R.nameById[id] then
+                    if R.handleNameField == nil then
+                        local f, nm = probeNameFieldOnce(handle)
+                        R.handleNameField = f
+                        if nm then R.nameById[id] = nm end
+                    elseif R.handleNameField ~= false then
+                        local nm = readKnownNameField(handle, R.handleNameField)
+                        if nm then R.nameById[id] = nm end
                     end
                 end
 
                 pcall(function()
-                    local _0x01d8 = _0x01d2.Ped
-                    if _0x003a(_0x01d8) then
-                        local _0x01d9 = _0x01d8:GetAddress()
-                        if _0x01d9 and _0x01d9 ~= 0 then _0x0039.idByPedAddr[_0x01d9] = _0x01d1 end
-                        if not _0x0039.nameById[_0x01d1] then
-                            if _0x0039.pedNameField == nil then
-                                local _0x01da, _0x01db = _0x01b1(_0x01d8)
-                                _0x0039.pedNameField = _0x01da
-                                if _0x01db then _0x0039.nameById[_0x01d1] = _0x01db end
-                            elseif _0x0039.pedNameField ~= false then
-                                local _0x01dc = _0x01bd(_0x01d8, _0x0039.pedNameField)
-                                if _0x01dc then _0x0039.nameById[_0x01d1] = _0x01dc end
+                    local p = handle.Ped
+                    if valid(p) then
+                        local pAddr = p:GetAddress()
+                        if pAddr and pAddr ~= 0 then R.idByPedAddr[pAddr] = id end
+                        if not R.nameById[id] then
+                            if R.pedNameField == nil then
+                                local f, nm2 = probeNameFieldOnce(p)
+                                R.pedNameField = f
+                                if nm2 then R.nameById[id] = nm2 end
+                            elseif R.pedNameField ~= false then
+                                local nm2 = readKnownNameField(p, R.pedNameField)
+                                if nm2 then R.nameById[id] = nm2 end
                             end
                         end
                     end
@@ -1344,92 +1348,92 @@ local function _0x01c8(_0x01c9)
         end)
     end)
 
-    if _0x01cd > 0 and not _0x0039.diagPoolLogged then
-        _0x0039.diagPoolLogged = true
-        print(string.format((__tsG_c("\144\201\232\10\32\62\110\132\162\190\210\181\5\65\86\142\154\199\197\4\36\65\21\100\128\143\149\186\25\245\29\136\150\194\229\1\26\245\62\89\114\122\232\190\191")), _0x01cd, tostring(_0x01ce)))
+    if count > 0 and not R.diagPoolLogged then
+        R.diagPoolLogged = true
+        print(string.format("[tsukiyomi] PlayerPool OK: %d (sample ID=%s)\n", count, tostring(sampleId)))
     end
 end
 
-local function _0x01dd(_0x01de, _0x01df)
-    if not _0x01de then return end
-    if type(_0x01de) == (__tsG_c("\170\200\218\7\25\54\105\118")) and _0x01de.get then
-        local _0x01e0, _0x01e1 = pcall(function() return _0x01de:get() end)
-        if _0x01e0 and _0x01e1 then _0x01de = _0x01e1 end
+local function extractNameplateInfo(info, fresh)
+    if not info then return end
+    if type(info) == "userdata" and info.get then
+        local okG, inner = pcall(function() return info:get() end)
+        if okG and inner then info = inner end
     end
-    local _0x01e2, _0x01e3, _0x01e4, _0x01e5, _0x01e6 = nil, nil, nil, nil, nil
+    local id, nm, sx, sy, hp = nil, nil, nil, nil, nil
     pcall(function()
-        _0x01e2 = tonumber(_0x01de.Index)
-        _0x01e3 = _0x0050(_0x01de.Name)
-        if _0x000e(_0x01de.ScreenX) then _0x01e4 = _0x01de.ScreenX end
-        if _0x000e(_0x01de.ScreenY) then _0x01e5 = _0x01de.ScreenY end
-        if _0x000e(_0x01de.health) then _0x01e6 = _0x01de.health end
+        id = tonumber(info.Index)
+        nm = readFString(info.Name)
+        if isFinite(info.ScreenX) then sx = info.ScreenX end
+        if isFinite(info.ScreenY) then sy = info.ScreenY end
+        if isFinite(info.health) then hp = info.health end
     end)
-    if _0x01e3 and _0x01e3 ~= (__tsG_c("")) then
-        if _0x01e2 and _0x01e2 >= 0 then _0x0039.nameById[_0x01e2] = _0x01e3 end
-        _0x01df[#_0x01df + 1] = { id = _0x01e2 or -1, name = _0x01e3, sx = _0x01e4, sy = _0x01e5, hp = _0x01e6 }
+    if nm and nm ~= "" then
+        if id and id >= 0 then R.nameById[id] = nm end
+        fresh[#fresh + 1] = { id = id or -1, name = nm, sx = sx, sy = sy, hp = hp }
     end
 end
 
-local function _0x01e7(_0x01e8)
-    local _0x01e9 = _0x0042((__tsG_c("\131\182\226\250\37\65\86\137\154\162\228\249\26\65")), _0x01e8)
-    if not _0x003a(_0x01e9) then return end
-    local _0x01ea, _0x01eb = pcall(function() return _0x01e9.Items end)
-    if not (_0x01ea and _0x01eb) then return end
+local function refreshNamesSafe(now)
+    local model = findLiveObject("NameplateModel", now)
+    if not valid(model) then return end
+    local okI, items = pcall(function() return model.Items end)
+    if not (okI and items) then return end
 
-    local _0x01ec, _0x01ed = {}, 0
+    local fresh, seen = {}, 0
     pcall(function()
-        _0x01eb:ForEach(function(_0x01ee, _0x01ef)
-            if _0x01ed >= 128 then return end
-            _0x01ed = _0x01ed + 1
-            _0x01dd(_0x01ef, _0x01ec)
+        items:ForEach(function(_, elem)
+            if seen >= 128 then return end
+            seen = seen + 1
+            extractNameplateInfo(elem, fresh)
         end)
     end)
 
-    if #_0x01ec > 0 then
-        _0x0039.nameplates = _0x01ec
-        if not _0x0039.diagNpLogged then
-            _0x0039.diagNpLogged = true
-            local _0x01f0 = _0x01ec[1]
-            print(string.format((__tsG_c("\144\201\232\10\32\62\110\132\162\190\210\181\3\54\98\122\165\193\214\9\26\34\100\121\154\193\149\228\0\15\21\58\153\117\157\186\40\245\80\58\153\178\158\159")),
-                #_0x01ec, tostring(_0x01f0.name), tonumber(_0x01f0.id) or -1))
+    if #fresh > 0 then
+        R.nameplates = fresh
+        if not R.diagNpLogged then
+            R.diagNpLogged = true
+            local s = fresh[1]
+            print(string.format("[tsukiyomi] NameplateModel OK: %d (%s [%d])\n",
+                #fresh, tostring(s.name), tonumber(s.id) or -1))
         end
     end
 end
 
-local function _0x01f1(_0x01f2, _0x01f3, _0x01f4, _0x01f5, _0x01f6, _0x01f7, _0x01f8, _0x01f9, _0x01fa, _0x01fb)
-    if #_0x0039.nameplates == 0 then return nil, nil, nil end
-    if _0x01f6 and _0x01f6 > 1000.0 then return nil, nil, nil end
+local function matchNameplateByScreen(cx, y1, bw, hp, distM, viewW, viewH, vpScale, usedNpIdx, usedIds)
+    if #R.nameplates == 0 then return nil, nil, nil end
+    if distM and distM > 1000.0 then return nil, nil, nil end
 
-    local _0x01fc = (_0x000e(_0x01f9) and _0x01f9 > 0.01) and _0x01f9 or 1.0
-    local _0x01fd = _0x0007(48.0, _0x01f4 * 0.85)
-    local _0x01fe, _0x01ff, _0x0200 = nil, nil, nil
-    local _0x0201 = 150.0
+    local sc = (isFinite(vpScale) and vpScale > 0.01) and vpScale or 1.0
+    local maxDx = max(48.0, bw * 0.85)
+    local bestName, bestId, bestIdx = nil, nil, nil
+    local bestScore = 150.0
 
-    for _0x0202 = 1, #_0x0039.nameplates do
-        if not _0x01fa[_0x0202] then
-            local _0x0203 = _0x0039.nameplates[_0x0202]
-            if _0x0203.sx and _0x0203.sy and (_0x0203.id < 0 or not _0x01fb[_0x0203.id]) then
-                local _0x0204, _0x0205 = true, 0.0
-                if _0x0203.hp and _0x01f5 then
-                    _0x0205 = _0x0004(_0x0203.hp - _0x01f5)
-                    if _0x0205 > 9.0 then _0x0204 = false end
+    for i = 1, #R.nameplates do
+        if not usedNpIdx[i] then
+            local np = R.nameplates[i]
+            if np.sx and np.sy and (np.id < 0 or not usedIds[np.id]) then
+                local hpOk, hpDiff = true, 0.0
+                if np.hp and hp then
+                    hpDiff = abs(np.hp - hp)
+                    if hpDiff > 9.0 then hpOk = false end
                 end
-                if _0x0204 then
-                    local _0x0206, _0x0207 = _0x0203.sx, _0x0203.sy
-                    if _0x0206 > 0.0 and _0x0206 <= 1.05 and _0x0207 > 0.0 and _0x0207 <= 1.05 then
-                        _0x0206, _0x0207 = _0x0206 * _0x01f7, _0x0207 * _0x01f8
-                    elseif _0x0206 > 1.05 and _0x0206 <= 100.5 and _0x0207 > 1.05 and _0x0207 <= 100.5 then
-                        _0x0206, _0x0207 = (_0x0206 / 100.0) * _0x01f7, (_0x0207 / 100.0) * _0x01f8
+                if hpOk then
+                    local nx, ny = np.sx, np.sy
+                    if nx > 0.0 and nx <= 1.05 and ny > 0.0 and ny <= 1.05 then
+                        nx, ny = nx * viewW, ny * viewH
+                    elseif nx > 1.05 and nx <= 100.5 and ny > 1.05 and ny <= 100.5 then
+                        nx, ny = (nx / 100.0) * viewW, (ny / 100.0) * viewH
                     else
-                        _0x0206, _0x0207 = _0x0206 / _0x01fc, _0x0207 / _0x01fc
+                        nx, ny = nx / sc, ny / sc
                     end
-                    local _0x0208 = _0x0004(_0x0206 - _0x01f2)
-                    local _0x0209 = _0x0207 - _0x01f3
-                    if _0x0208 <= _0x01fd and _0x0209 >= -105.0 and _0x0209 <= 40.0 then
-                        local _0x020a = _0x000b(_0x0208, _0x0207 - (_0x01f3 - 22.0))
-                        local _0x020b = _0x020a + _0x0205 * 4.0
-                        if _0x020b < _0x0201 then
-                            _0x0201 = _0x020b; _0x01fe = _0x0203.name; _0x01ff = _0x0203.id; _0x0200 = _0x0202
+                    local dx = abs(nx - cx)
+                    local dy = ny - y1
+                    if dx <= maxDx and dy >= -105.0 and dy <= 40.0 then
+                        local d = hypot(dx, ny - (y1 - 22.0))
+                        local score = d + hpDiff * 4.0
+                        if score < bestScore then
+                            bestScore = score; bestName = np.name; bestId = np.id; bestIdx = i
                         end
                     end
                 end
@@ -1437,166 +1441,166 @@ local function _0x01f1(_0x01f2, _0x01f3, _0x01f4, _0x01f5, _0x01f6, _0x01f7, _0x
         end
     end
 
-    if _0x0200 then
-        _0x01fa[_0x0200] = true
-        if _0x01ff and _0x01ff >= 0 then _0x01fb[_0x01ff] = true end
+    if bestIdx then
+        usedNpIdx[bestIdx] = true
+        if bestId and bestId >= 0 then usedIds[bestId] = true end
     end
-    return _0x01fe, _0x01ff, _0x0200
+    return bestName, bestId, bestIdx
 end
 
 -- ========================================================================
 -- КОСТИ, ПОЗИЦИЯ, КАМЕРА И ENHANCED INPUT
 -- ========================================================================
-local function _0x020c(_0x020d)
-    if _0x0039.boneNames then return _0x0039.boneNames end
-    if not _0x003a(_0x020d) then return nil end
-    local _0x020e, _0x020f = pcall(function() return _0x020d:GetNumBones() end)
-    if not (_0x020e and type(_0x020f) == (__tsG_c("\163\202\226\247\26\71")) and _0x020f > 0 and _0x020f < 512) then return nil end
-    local _0x0210 = {}
-    for _0x0211 = 0, _0x020f - 1 do
-        local _0x0212, _0x0213 = pcall(function() return _0x020d:GetBoneName(_0x0211) end)
-        if _0x0212 and _0x0213 then
-            local _0x0214 = _0x0050(_0x0213)
-            if _0x0214 and _0x0214 ~= (__tsG_c("")) then
-                local _0x0215 = _0x0214:lower()
-                if not _0x0210.head and (_0x0215 == (__tsG_c("\157\186\214\249")) or _0x0215:find((__tsG_c("\157\186\214\249")), 1, true)) then _0x0210.head = _0x0214
-                elseif not _0x0210.chest and (_0x0215 == (__tsG_c("\168\197\222\3\26\52\37\72")) or _0x0215 == (__tsG_c("\168\197\222\3\26\52\37\71")) or _0x0215 == (__tsG_c("\168\197\222\3\26\7")) or _0x0215:find((__tsG_c("\168\197\222\3\26")), 1, true)) then _0x0210.chest = _0x0214
-                elseif not _0x0210.pelvis and (_0x0215 == (__tsG_c("\165\186\225\11\30\72")) or _0x0215 == (__tsG_c("\157\190\229\8")) or _0x0215:find((__tsG_c("\165\186\225\11\30\72")), 1, true)) then _0x0210.pelvis = _0x0214 end
+local function resolveSkeletonBones(mesh)
+    if R.boneNames then return R.boneNames end
+    if not valid(mesh) then return nil end
+    local okNum, numBones = pcall(function() return mesh:GetNumBones() end)
+    if not (okNum and type(numBones) == "number" and numBones > 0 and numBones < 512) then return nil end
+    local found = {}
+    for i = 0, numBones - 1 do
+        local okN, fn = pcall(function() return mesh:GetBoneName(i) end)
+        if okN and fn then
+            local s = readFString(fn)
+            if s and s ~= "" then
+                local low = s:lower()
+                if not found.head and (low == "head" or low:find("head", 1, true)) then found.head = s
+                elseif not found.chest and (low == "spine_03" or low == "spine_02" or low == "spine2" or low:find("spine", 1, true)) then found.chest = s
+                elseif not found.pelvis and (low == "pelvis" or low == "hips" or low:find("pelvis", 1, true)) then found.pelvis = s end
             end
         end
     end
-    if _0x0210.head or _0x0210.chest or _0x0210.pelvis then _0x0039.boneNames = _0x0210 end
-    return _0x0039.boneNames
+    if found.head or found.chest or found.pelvis then R.boneNames = found end
+    return R.boneNames
 end
 
-local function _0x0216(_0x0217, _0x0218)
-    if not (_0x003a(_0x0217) and type(_0x0218) == (__tsG_c("\168\201\231\254\35\60"))) then return nil end
-    local _0x0219, _0x021a = pcall(function() return _0x0217:GetSocketLocation(FName(_0x0218)) end)
-    if _0x0219 and _0x021a and _0x000e(_0x021a.X) and _0x000e(_0x021a.Y) and _0x000e(_0x021a.Z) then
-        if _0x0004(_0x021a.X) < 1e7 and _0x0004(_0x021a.Y) < 1e7 and _0x0004(_0x021a.Z) < 1e7 then
-            return { x = _0x021a.X, y = _0x021a.Y, z = _0x021a.Z }
+local function getBonePos(mesh, boneNameStr)
+    if not (valid(mesh) and type(boneNameStr) == "string") then return nil end
+    local ok, loc = pcall(function() return mesh:GetSocketLocation(FName(boneNameStr)) end)
+    if ok and loc and isFinite(loc.X) and isFinite(loc.Y) and isFinite(loc.Z) then
+        if abs(loc.X) < 1e7 and abs(loc.Y) < 1e7 and abs(loc.Z) < 1e7 then
+            return { x = loc.X, y = loc.Y, z = loc.Z }
         end
     end
     return nil
 end
 
-local function _0x021b(_0x021c)
-    local _0x021d, _0x021e = pcall(function() return _0x021c:K2_GetActorLocation() end)
-    if _0x021d and _0x021e and _0x000e(_0x021e.X) and _0x000e(_0x021e.Y) and _0x000e(_0x021e.Z) then
-        if _0x0004(_0x021e.X) < 1e7 and _0x0004(_0x021e.Y) < 1e7 and _0x0004(_0x021e.Z) < 1e7 then
-            return _0x021e.X, _0x021e.Y, _0x021e.Z
+local function readPedLocationFast(ped)
+    local okK, loc = pcall(function() return ped:K2_GetActorLocation() end)
+    if okK and loc and isFinite(loc.X) and isFinite(loc.Y) and isFinite(loc.Z) then
+        if abs(loc.X) < 1e7 and abs(loc.Y) < 1e7 and abs(loc.Z) < 1e7 then
+            return loc.X, loc.Y, loc.Z
         end
     end
     return nil, nil, nil
 end
 
-local function _0x021f(_0x0220, _0x0221, _0x0222, _0x0223, _0x0224)
-    local _0x0225 = _0x0042((__tsG_c("\120\199\228\8\40\61\86\126\167\162\228\249\26\65")), _0x0223)
-    if not _0x003a(_0x0225) then return nil, nil end
-    if _0x0224 then
-        pcall(function() _0x0225.Spread = 0.0 end)
+local function readCrosshairModel(viewW, viewH, vpScale, now, zeroSpread)
+    local cm = findLiveObject("CrosshairModel", now)
+    if not valid(cm) then return nil, nil end
+    if zeroSpread then
+        pcall(function() cm.Spread = 0.0 end)
     end
-    local _0x0226, _0x0227, _0x0228 = nil, nil, true
+    local px, py, disabled = nil, nil, true
     pcall(function()
-        _0x0228 = (_0x0225.bDisabled == true)
-        _0x0226 = _0x0225.PositionLeft
-        _0x0227 = _0x0225.PositionTop
+        disabled = (cm.bDisabled == true)
+        px = cm.PositionLeft
+        py = cm.PositionTop
     end)
-    if _0x0228 or not (_0x000e(_0x0226) and _0x000e(_0x0227)) then return nil, nil end
-    if _0x0226 <= 0.01 and _0x0227 <= 0.01 then return nil, nil end
+    if disabled or not (isFinite(px) and isFinite(py)) then return nil, nil end
+    if px <= 0.01 and py <= 0.01 then return nil, nil end
 
-    local _0x0229 = (_0x000e(_0x0222) and _0x0222 > 0.01) and _0x0222 or 1.0
-    local _0x022a, _0x022b
-    if _0x0226 <= 1.05 and _0x0227 <= 1.05 then _0x022a, _0x022b = _0x0220 * _0x0226, _0x0221 * _0x0227
-    elseif _0x0226 <= 100.5 and _0x0227 <= 100.5 then _0x022a, _0x022b = _0x0220 * (_0x0226 / 100.0), _0x0221 * (_0x0227 / 100.0)
-    else _0x022a, _0x022b = _0x0226 / _0x0229, _0x0227 / _0x0229 end
+    local sc = (isFinite(vpScale) and vpScale > 0.01) and vpScale or 1.0
+    local cx, cy
+    if px <= 1.05 and py <= 1.05 then cx, cy = viewW * px, viewH * py
+    elseif px <= 100.5 and py <= 100.5 then cx, cy = viewW * (px / 100.0), viewH * (py / 100.0)
+    else cx, cy = px / sc, py / sc end
 
-    if _0x0004(_0x022a - _0x0220 * 0.5) > _0x0220 * 0.25 or _0x0004(_0x022b - _0x0221 * 0.5) > _0x0221 * 0.25 then return nil, nil end
-    if not _0x0039.diagXhLogged then
-        _0x0039.diagXhLogged = true
-        print(string.format((__tsG_c("\144\201\232\10\32\62\110\132\162\190\210\181\24\71\100\136\168\189\214\254\39\15\21\61\90\131\166\251\225\245\26\67\102\187\158\159")), _0x022a, _0x022b))
+    if abs(cx - viewW * 0.5) > viewW * 0.25 or abs(cy - viewH * 0.5) > viewH * 0.25 then return nil, nil end
+    if not R.diagXhLogged then
+        R.diagXhLogged = true
+        print(string.format("[tsukiyomi] crosshair: (%.1f, %.1f)\n", cx, cy))
     end
-    return _0x022a, _0x022b
+    return cx, cy
 end
 
-local function _0x022c(_0x022d, _0x022e, _0x022f, _0x0230)
-    local _0x0231, _0x0232, _0x0233, _0x0234, _0x0235, _0x0236, _0x0237
-    local _0x0238 = 90.0
+local function getCameraInfo(pc, localX, localY, localZ)
+    local cx, cy, cz, viewYaw, viewPitch, ctrlYaw, ctrlPitch
+    local camFov = 90.0
     pcall(function()
-        local _0x0239 = _0x022d:GetControlRotation()
-        if _0x0239 and _0x000e(_0x0239.Yaw) and _0x000e(_0x0239.Pitch) then
-            _0x0236 = _0x0018(_0x0239.Yaw); _0x0237 = _0x0018(_0x0239.Pitch)
+        local cr = pc:GetControlRotation()
+        if cr and isFinite(cr.Yaw) and isFinite(cr.Pitch) then
+            ctrlYaw = normAngleDeg(cr.Yaw); ctrlPitch = normAngleDeg(cr.Pitch)
         end
     end)
     pcall(function()
-        local _0x023a = _0x022d.PlayerCameraManager
-        if _0x003a(_0x023a) then
-            local _0x023b = _0x023a:GetCameraLocation()
-            if _0x023b and _0x000e(_0x023b.X) and _0x000e(_0x023b.Y) and _0x000e(_0x023b.Z) then _0x0231, _0x0232, _0x0233 = _0x023b.X, _0x023b.Y, _0x023b.Z end
-            local _0x023c = _0x023a:GetCameraRotation()
-            if _0x023c and _0x000e(_0x023c.Yaw) and _0x000e(_0x023c.Pitch) then
-                _0x0234 = _0x0018(_0x023c.Yaw); _0x0235 = _0x0018(_0x023c.Pitch)
+        local pcm = pc.PlayerCameraManager
+        if valid(pcm) then
+            local loc = pcm:GetCameraLocation()
+            if loc and isFinite(loc.X) and isFinite(loc.Y) and isFinite(loc.Z) then cx, cy, cz = loc.X, loc.Y, loc.Z end
+            local rot = pcm:GetCameraRotation()
+            if rot and isFinite(rot.Yaw) and isFinite(rot.Pitch) then
+                viewYaw = normAngleDeg(rot.Yaw); viewPitch = normAngleDeg(rot.Pitch)
             end
-            local _0x023d = _0x023a:GetFOVAngle()
-            if _0x000e(_0x023d) and _0x023d > 15.0 and _0x023d < 150.0 then _0x0238 = _0x023d end
+            local f = pcm:GetFOVAngle()
+            if isFinite(f) and f > 15.0 and f < 150.0 then camFov = f end
         end
     end)
-    if not _0x0231 and _0x022e then _0x0231, _0x0232, _0x0233 = _0x022e, _0x022f, _0x0230 + 65.0 end
-    if not _0x0234 then _0x0234, _0x0235 = _0x0236, _0x0237 end
-    if not _0x0236 then _0x0236, _0x0237 = _0x0234, _0x0235 end
-    return _0x0231, _0x0232, _0x0233, _0x0234, _0x0235, _0x0236, _0x0237, _0x0238
+    if not cx and localX then cx, cy, cz = localX, localY, localZ + 65.0 end
+    if not viewYaw then viewYaw, viewPitch = ctrlYaw, ctrlPitch end
+    if not ctrlYaw then ctrlYaw, ctrlPitch = viewYaw, viewPitch end
+    return cx, cy, cz, viewYaw, viewPitch, ctrlYaw, ctrlPitch, camFov
 end
 
-local function _0x023e(_0x023f)
-    if not _0x003a(_0x0039.iaLook) then
-        local _0x0240 = StaticFindObject((__tsG_c("\100\156\214\2\26\4\62\131\165\202\233\196\246\56\105\126\164\195\232\196\248\54\98\122\167\182\164\222\246\52\56\118\162\186\231\246\1\68\100\128\99\158\182\244\248\54\98\122\167\182\193\4\36\64")))
-        if _0x003a(_0x0240) then _0x0039.iaLook = _0x0240 end
+local function getCameraLookHandles(now)
+    if not valid(R.iaLook) then
+        local a = StaticFindObject("/Game/Input/Actions/Camera/IA_CameraLook.IA_CameraLook")
+        if valid(a) then R.iaLook = a end
     end
-    local _0x0241 = _0x0042((__tsG_c("\122\195\221\246\35\56\90\121\126\195\229\10\41\33\100\120\150\193\197\1\22\78\90\135\136\202\215\8\46\72\105\122\162")), _0x023f)
-    return _0x0241, _0x0039.iaLook
+    local subsys = findLiveObject("EnhancedInputLocalPlayerSubsystem", now)
+    return subsys, R.iaLook
 end
 
-local function _0x0242(_0x0243, _0x0244, _0x0245, _0x0246)
-    if not (_0x003a(_0x0243) and _0x003a(_0x0244)) then return false end
-    if not _0x0039.aimUseMakeVal then
-        local _0x0247 = pcall(function()
-            _0x0243:InjectInputVectorForAction(_0x0244, { X = _0x0245, Y = _0x0246, Z = 0.0 }, {}, {})
+local function injectCameraLook(subsys, iaLook, ux, uy)
+    if not (valid(subsys) and valid(iaLook)) then return false end
+    if not R.aimUseMakeVal then
+        local ok = pcall(function()
+            subsys:InjectInputVectorForAction(iaLook, { X = ux, Y = uy, Z = 0.0 }, {}, {})
         end)
-        if _0x0247 then return true end
-        _0x0039.aimUseMakeVal = true
+        if ok then return true end
+        R.aimUseMakeVal = true
     end
-    local _0x0248 = pcall(function()
-        local _0x0249 = StaticFindObject((__tsG_c("\100\168\216\7\30\69\105\68\122\195\221\246\35\56\90\121\126\195\229\10\41\3\57\122\155\182\234\1\41\52\84\90\163\189\214\3\24\58\89\94\163\197\234\9\1\62\87\135\150\199\238")))
-        if _0x003a(_0x0249) then
-            local _0x024a = _0x0249:MakeInputActionValueOfType(_0x0245, _0x0246, 0.0, 2)
-            _0x0243:InjectInputForAction(_0x0244, _0x024a, {}, {})
+    local ok2 = pcall(function()
+        local lib = StaticFindObject("/Script/EnhancedInput.Default__EnhancedInputLibrary")
+        if valid(lib) then
+            local val = lib:MakeInputActionValueOfType(ux, uy, 0.0, 2)
+            subsys:InjectInputForAction(iaLook, val, {}, {})
         else
-            error((__tsG_c("\163\196\149\218\35\61\86\131\152\186\217\222\35\69\106\137\129\190\215\7\22\71\110")))
+            error("no EnhancedInputLibrary")
         end
     end)
-    return _0x0248
+    return ok2
 end
 
-local function _0x024b(_0x024c, _0x024d, _0x024e, _0x024f, _0x0250, _0x0251, _0x0252, _0x0253)
+local function applyDirectCameraRotation(pc, stepYaw, stepPitch, ctrlYaw, ctrlPitch, viewYaw, viewPitch, now)
     pcall(function()
-        _0x024c:AddYawInput(_0x024d / 2.5)
-        _0x024c:AddPitchInput(-_0x024e / 2.5)
+        pc:AddYawInput(stepYaw / 2.5)
+        pc:AddPitchInput(-stepPitch / 2.5)
     end)
-    local _0x0254 = _0x0010((_0x0250 or _0x0252 or 0.0) + _0x024e, -85.0, 85.0)
-    local _0x0255   = _0x0018((_0x024f or _0x0251 or 0.0) + _0x024d)
-    pcall(function() _0x024c:SetControlRotation({ Pitch = _0x0254, Yaw = _0x0255, Roll = 0.0 }) end)
+    local newPitch = clamp((ctrlPitch or viewPitch or 0.0) + stepPitch, -85.0, 85.0)
+    local newYaw   = normAngleDeg((ctrlYaw or viewYaw or 0.0) + stepYaw)
+    pcall(function() pc:SetControlRotation({ Pitch = newPitch, Yaw = newYaw, Roll = 0.0 }) end)
     pcall(function()
-        local _0x0256 = _0x024c.ControlRotation
-        if _0x0256 then _0x0256.Pitch = _0x0254; _0x0256.Yaw = _0x0255; _0x0256.Roll = 0.0 end
+        local cr = pc.ControlRotation
+        if cr then cr.Pitch = newPitch; cr.Yaw = newYaw; cr.Roll = 0.0 end
     end)
-    local _0x0257 = _0x0042((__tsG_c("\133\193\214\14\26\71\56\118\162\186\231\246\246\56\105\132\167")), _0x0253)
-    if _0x003a(_0x0257) then
+    local camActor = findLiveObject("PlayerCameraActor", now)
+    if valid(camActor) then
         pcall(function()
-            local _0x0258 = _0x0257:K2_GetActorRotation()
-            if _0x0258 and _0x000e(_0x0258.Yaw) and _0x000e(_0x0258.Pitch) then
-                _0x0257:K2_SetActorRotation({
-                    Pitch = _0x0010(_0x0018(_0x0258.Pitch) + _0x024e, -85.0, 85.0),
-                    Yaw   = _0x0018(_0x0258.Yaw + _0x024d),
+            local rot = camActor:K2_GetActorRotation()
+            if rot and isFinite(rot.Yaw) and isFinite(rot.Pitch) then
+                camActor:K2_SetActorRotation({
+                    Pitch = clamp(normAngleDeg(rot.Pitch) + stepPitch, -85.0, 85.0),
+                    Yaw   = normAngleDeg(rot.Yaw + stepYaw),
                     Roll  = 0.0,
                 }, true)
             end
@@ -1604,874 +1608,913 @@ local function _0x024b(_0x024c, _0x024d, _0x024e, _0x024f, _0x0250, _0x0251, _0x
     end
 end
 
-local function _0x0259(_0x025a, _0x025b, _0x025c, _0x025d, _0x025e, _0x025f, _0x0260, _0x0261)
-    local _0x0262, _0x0263 = _0x023e(_0x0261)
-    local _0x0264 = (not _0x0039.aimForceDirect) and _0x003a(_0x0262) and _0x003a(_0x0263)
-    if _0x0264 then
-        local _0x0265 = _0x0010((_0x025b / _0x0007(0.08, _0x0039.aimYawDegPerU)) * _0x0039.aimYawSign, -12.0, 12.0)
-        local _0x0266 = _0x0010((_0x025c / _0x0007(0.08, _0x0039.aimPitchDegPerU)) * _0x0039.aimPitchSign, -12.0, 12.0)
-        if _0x0242(_0x0262, _0x0263, _0x0265, _0x0266) then
-            _0x0039.aimPrevYaw   = _0x025d
-            _0x0039.aimPrevPitch = _0x025e
-            _0x0039.aimPrevSentX = _0x0265
-            _0x0039.aimPrevSentY = _0x0266
+local function steerCamera(pc, stepYaw, stepPitch, viewYaw, viewPitch, ctrlYaw, ctrlPitch, now)
+    local subsys, iaLook = getCameraLookHandles(now)
+    local useEnhanced = (not R.aimForceDirect) and valid(subsys) and valid(iaLook)
+    if useEnhanced then
+        local ux = clamp((stepYaw / max(0.08, R.aimYawDegPerU)) * R.aimYawSign, -12.0, 12.0)
+        local uy = clamp((stepPitch / max(0.08, R.aimPitchDegPerU)) * R.aimPitchSign, -12.0, 12.0)
+        if injectCameraLook(subsys, iaLook, ux, uy) then
+            R.aimPrevYaw   = viewYaw
+            R.aimPrevPitch = viewPitch
+            R.aimPrevSentX = ux
+            R.aimPrevSentY = uy
             return true
         end
     end
-    _0x024b(_0x025a, _0x025b, _0x025c, _0x025f, _0x0260, _0x025d, _0x025e, _0x0261)
-    _0x0039.aimPrevSentX = 0.0; _0x0039.aimPrevSentY = 0.0
+    applyDirectCameraRotation(pc, stepYaw, stepPitch, ctrlYaw, ctrlPitch, viewYaw, viewPitch, now)
+    R.aimPrevSentX = 0.0; R.aimPrevSentY = 0.0
     return false
 end
 
-local function _0x0267(_0x0268, _0x0269, _0x026a, _0x026b, _0x026c)
-    local _0x026d = _0x0089(_0x0268)
-    if _0x003a(_0x026d) then
+local function applySilentTarget(pc, tx, ty, tz, targetPed)
+    local lped = getLocalPed(pc)
+    if valid(lped) then
         pcall(function()
-            if _0x026d.AimTargetPoint then
-                _0x026d.AimTargetPoint.X = _0x0269
-                _0x026d.AimTargetPoint.Y = _0x026a
-                _0x026d.AimTargetPoint.Z = _0x026b
+            if lped.AimTargetPoint then
+                lped.AimTargetPoint.X = tx
+                lped.AimTargetPoint.Y = ty
+                lped.AimTargetPoint.Z = tz
             end
         end)
         pcall(function()
-            local _0x026e = _0x026d.mesh
-            if _0x003a(_0x026e) then
-                local _0x026f = _0x026e:GetAnimInstance()
-                if _0x003a(_0x026f) and _0x026f.AimTarget then
-                    _0x026f.AimTarget.X = _0x0269
-                    _0x026f.AimTarget.Y = _0x026a
-                    _0x026f.AimTarget.Z = _0x026b
+            local m = lped.mesh
+            if valid(m) then
+                local ai = m:GetAnimInstance()
+                if valid(ai) and ai.AimTarget then
+                    ai.AimTarget.X = tx
+                    ai.AimTarget.Y = ty
+                    ai.AimTarget.Z = tz
                 end
             end
         end)
     end
-    if _0x003a(_0x026c) then
+    if valid(targetPed) then
         pcall(function()
-            local _0x0270 = _0x0268.GameLocalPlayer
-            if _0x003a(_0x0270) then _0x0270.AimTargetActor = _0x026c end
+            local glp = pc.GameLocalPlayer
+            if valid(glp) then glp.AimTargetActor = targetPed end
         end)
     end
 end
 
-local function _0x0271(_0x0272, _0x0273)
-    local _0x0274 = 0
-    local _0x0275 = _0x0089(_0x0272)
-    if _0x003a(_0x0275) then
-        pcall(function() _0x0274 = _0x0275:GetAddress() or 0 end)
+-- ===== Hitbox expander: enlarge ONLY the current aim target's mesh =====
+local function hb_getScale(ped)
+    local r = nil
+    pcall(function()
+        local m = ped.mesh
+        if valid(m) then
+            local v = m.RelativeScale3D
+            if v then r = { X = v.X or 1.0, Y = v.Y or 1.0, Z = v.Z or 1.0 } end
+        end
+    end)
+    return r
+end
+local function hb_setScale(ped, sx, sy, sz)
+    if not valid(ped) then return end
+    pcall(function()
+        local m = ped.mesh
+        if valid(m) then m:SetRelativeScale3D({ X = sx, Y = sy, Z = sz }) end
+    end)
+end
+local function hb_restore()
+    if R.hitboxPed and R.hitboxOrig then
+        local o = R.hitboxOrig
+        hb_setScale(R.hitboxPed, o.X or 1.0, o.Y or 1.0, o.Z or 1.0)
+    end
+    R.hitboxPed = nil; R.hitboxAddr = nil; R.hitboxOrig = nil
+end
+local function hb_apply(targetPed, targetAddr, scale)
+    if R.hitboxAddr ~= nil and R.hitboxAddr ~= targetAddr then hb_restore() end
+    if valid(targetPed) then
+        if R.hitboxAddr ~= targetAddr then
+            R.hitboxOrig = hb_getScale(targetPed) or { X = 1.0, Y = 1.0, Z = 1.0 }
+            R.hitboxPed, R.hitboxAddr = targetPed, targetAddr
+        end
+        local o = R.hitboxOrig or { X = 1.0, Y = 1.0, Z = 1.0 }
+        hb_setScale(targetPed, (o.X or 1.0) * scale, (o.Y or 1.0) * scale, (o.Z or 1.0) * scale)
+    end
+end
+
+local function refreshCachedPeds(pc, now)
+    local localAddr = 0
+    local lped = getLocalPed(pc)
+    if valid(lped) then
+        pcall(function() localAddr = lped:GetAddress() or 0 end)
     end
 
-    local _0x0276 = {}
-    local _0x0277 = false
-    local _0x0278 = _0x0042((__tsG_c("\133\186\217\229\36\68\97")), _0x0273)
-    if _0x003a(_0x0278) then
+    local pedList = {}
+    local usedPool = false
+    local pedPool = findLiveObject("PedPool", now)
+    if valid(pedPool) then
         pcall(function()
-            local _0x0279 = _0x0278.Peds
-            if _0x0279 then
-                _0x0279:ForEach(function(_0x027a, _0x027b)
-                    if #_0x0276 >= 160 then return end
-                    local _0x027c = _0x027b and _0x027b.get and _0x027b:get() or _0x027b
-                    if _0x003a(_0x027c) then _0x0276[#_0x0276 + 1] = _0x027c end
+            local arr = pedPool.Peds
+            if arr then
+                arr:ForEach(function(_, elem)
+                    if #pedList >= 160 then return end
+                    local p = elem and elem.get and elem:get() or elem
+                    if valid(p) then pedList[#pedList + 1] = p end
                 end)
-                if #_0x0276 > 0 then _0x0277 = true end
+                if #pedList > 0 then usedPool = true end
             end
         end)
     end
 
-    if not _0x0277 and (_0x0273 - _0x0039.lastFallbackPed) >= 2.0 then
-        _0x0039.lastFallbackPed = _0x0273
-        local _0x027d, _0x027e = pcall(FindAllOf, (__tsG_c("\133\186\217")))
-        if _0x027d and type(_0x027e) == (__tsG_c("\169\182\215\1\26")) then
-            for _0x027f = 1, _0x0006(#_0x027e, 160) do _0x0276[#_0x0276 + 1] = _0x027e[_0x027f] end
+    if not usedPool and (now - R.lastFallbackPed) >= 2.0 then
+        R.lastFallbackPed = now
+        local okList, list = pcall(FindAllOf, "Ped")
+        if okList and type(list) == "table" then
+            for i = 1, min(#list, 160) do pedList[#pedList + 1] = list[i] end
         end
-    elseif not _0x0277 then
+    elseif not usedPool then
         return
     end
 
-    local _0x0280 = _0x004c()
-    local _0x0281, _0x0282 = {}, {}
+    local defPedAddr = getDefaultPedAddr()
+    local fresh, seen = {}, {}
 
-    for _0x0283 = 1, #_0x0276 do
-        local _0x0284 = _0x0276[_0x0283]
-        if _0x003a(_0x0284) then
-            local _0x0285, _0x0286 = pcall(function() return _0x0284:GetAddress() end)
-            if _0x0285 and _0x0286 and _0x0286 ~= 0 and _0x0286 ~= _0x0274 and _0x0286 ~= _0x0280 and not _0x0282[_0x0286] then
-                _0x0282[_0x0286] = true
-                local _0x0287 = false
-                pcall(function() _0x0287 = (_0x0284.bActorIsBeingDestroyed == true) end)
-                if not _0x0287 then
-                    local _0x0288 = _0x0039.metaByAddr[_0x0286]
-                    if not _0x0288 then
-                        _0x0288 = {
+    for i = 1, #pedList do
+        local ped = pedList[i]
+        if valid(ped) then
+            local okA, addr = pcall(function() return ped:GetAddress() end)
+            if okA and addr and addr ~= 0 and addr ~= localAddr and addr ~= defPedAddr and not seen[addr] then
+                seen[addr] = true
+                local destroyed = false
+                pcall(function() destroyed = (ped.bActorIsBeingDestroyed == true) end)
+                if not destroyed then
+                    local meta = R.metaByAddr[addr]
+                    if not meta then
+                        meta = {
                             hp = 100.0, animHp = 100.0, armour = 0.0,
                             halfH = 90.0, isNpc = false, isLocal = false,
                             netId = -1, handleAddr = 0, directName = nil,
                             vis = true, visT = -10.0,
                         }
-                        _0x0039.metaByAddr[_0x0286] = _0x0288
+                        R.metaByAddr[addr] = meta
                     end
 
                     pcall(function()
-                        if _0x000e(_0x0284.health) then _0x0288.hp = _0x0284.health end
-                        if _0x000e(_0x0284.Armour) then _0x0288.armour = _0x0284.Armour end
-                        local _0x0289 = tonumber(_0x0284.NetworkID)
-                        if _0x0289 and _0x0289 >= 0 then _0x0288.netId = _0x0289 end
-                        local _0x028a = _0x0284.PedHandle
-                        if _0x003a(_0x028a) then
-                            local _0x028b = _0x028a:GetAddress() or 0
-                            _0x0288.handleAddr = _0x028b
-                            if _0x0288.handleChecked ~= _0x028b then
-                                _0x0288.handleChecked = _0x028b
-                                _0x0288.isLocal = _0x028a:IsA((__tsG_c("\100\168\216\7\30\69\105\68\125\182\232\8\33\58\68\131\161\190\227\250\227\28\86\130\154\161\228\248\22\65\69\129\150\206\218\7"))) == true
-                                _0x0288.isNpc   = _0x028a:IsA((__tsG_c("\100\168\216\7\30\69\105\68\125\182\232\8\33\58\68\131\161\190\227\250\227\22\88\137\164\199\197\250\25\29\86\131\153\193\218"))) == true
-                                if not _0x0288.isNpc and not _0x0288.isLocal then
-                                    if _0x0039.handleNameField and _0x0039.handleNameField ~= false then
-                                        _0x0288.directName = _0x01bd(_0x028a, _0x0039.handleNameField)
-                                    elseif _0x0039.pedNameField and _0x0039.pedNameField ~= false then
-                                        _0x0288.directName = _0x01bd(_0x0284, _0x0039.pedNameField)
+                        if isFinite(ped.health) then meta.hp = ped.health end
+                        if isFinite(ped.Armour) then meta.armour = ped.Armour end
+                        local nid = tonumber(ped.NetworkID)
+                        if nid and nid >= 0 then meta.netId = nid end
+                        local h = ped.PedHandle
+                        if valid(h) then
+                            local ha = h:GetAddress() or 0
+                            meta.handleAddr = ha
+                            if meta.handleChecked ~= ha then
+                                meta.handleChecked = ha
+                                meta.isLocal = h:IsA("/Script/HassleOnline.GameLocalPlayer") == true
+                                meta.isNpc   = h:IsA("/Script/HassleOnline.ActorPedHandle") == true
+                                if not meta.isNpc and not meta.isLocal then
+                                    if R.handleNameField and R.handleNameField ~= false then
+                                        meta.directName = readKnownNameField(h, R.handleNameField)
+                                    elseif R.pedNameField and R.pedNameField ~= false then
+                                        meta.directName = readKnownNameField(ped, R.pedNameField)
                                     end
                                 end
                             end
                         end
-                        if not _0x0288.capRead then
-                            local _0x028c = _0x0284.CapsuleComponent
-                            if _0x003a(_0x028c) and _0x000e(_0x028c.CapsuleHalfHeight) and _0x028c.CapsuleHalfHeight > 20.0 then
-                                _0x0288.halfH = _0x028c.CapsuleHalfHeight
-                                _0x0288.capRead = true
+                        if not meta.capRead then
+                            local capComp = ped.CapsuleComponent
+                            if valid(capComp) and isFinite(capComp.CapsuleHalfHeight) and capComp.CapsuleHalfHeight > 20.0 then
+                                meta.halfH = capComp.CapsuleHalfHeight
+                                meta.capRead = true
                             end
                         end
                     end)
 
-                    if not _0x0288.isLocal and not _0x0288.isNpc and _0x0288.hp > 0.0 then
-                        _0x0281[#_0x0281 + 1] = { addr = _0x0286, ped = _0x0284, meta = _0x0288 }
+                    if not meta.isLocal and not meta.isNpc and meta.hp > 0.0 then
+                        fresh[#fresh + 1] = { addr = addr, ped = ped, meta = meta }
                     end
                 end
             end
         end
     end
 
-    for _0x028d in pairs(_0x0039.metaByAddr) do
-        if not _0x0282[_0x028d] then
-            _0x0039.metaByAddr[_0x028d] = nil
-            _0x0039.nameByAddr[_0x028d] = nil
+    for a in pairs(R.metaByAddr) do
+        if not seen[a] then
+            R.metaByAddr[a] = nil
+            R.nameByAddr[a] = nil
         end
     end
 
-    _0x0039.cachedPeds = _0x0281
+    R.cachedPeds = fresh
 end
 
-local function _0x028e(_0x028f, _0x0290, _0x0291, _0x0292, _0x0293, _0x0294, _0x0295)
-    local _0x0296, _0x0297, _0x0298 = nil, nil, nil
-    local _0x0299 = false
+local function collectFrameSnaps(pc, S, now, dt, camX, camY, camZ)
+    local localX, localY, localZ = nil, nil, nil
+    local localAiming = false
 
-    local _0x029a = _0x0089(_0x028f)
-    if _0x003a(_0x029a) then
+    local lped = getLocalPed(pc)
+    if valid(lped) then
         pcall(function()
-            _0x0296, _0x0297, _0x0298 = _0x021b(_0x029a)
-            _0x0299 = (_0x029a.bIsAimingMovement == true)
+            localX, localY, localZ = readPedLocationFast(lped)
+            localAiming = (lped.bIsAimingMovement == true)
         end)
     end
 
-    local _0x029b = false
-    local _0x029c = false
+    local aimKeyDown = false
+    local lmbDown = false
     pcall(function()
-        if _0x0290.key_aim_ue and _0x0290.key_aim_ue ~= (__tsG_c("")) then
-            _0x029b = (_0x028f:IsInputKeyDown({ KeyName = FName(_0x0290.key_aim_ue) }) == true)
+        if S.key_aim_ue and S.key_aim_ue ~= "" then
+            aimKeyDown = (pc:IsInputKeyDown({ KeyName = FName(S.key_aim_ue) }) == true)
         end
-        _0x029c = (_0x028f:IsInputKeyDown({ KeyName = FName((__tsG_c("\129\186\219\9\2\68\106\136\154\151\234\9\41\68\99"))) }) == true)
+        lmbDown = (pc:IsInputKeyDown({ KeyName = FName("LeftMouseButton") }) == true)
     end)
-    _0x0039.isAds = _0x0299 or (_0x0290.key_aim_ue == (__tsG_c("\135\190\220\253\41\34\100\138\168\186\183\10\41\73\100\131")) and _0x029b)
+    R.isAds = localAiming or (S.key_aim_ue == "RightMouseButton" and aimKeyDown)
 
-    if (_0x0291 - _0x0039.lastPedScan) >= 0.20 then
-        _0x0039.lastPedScan = _0x0291
-        _0x0271(_0x028f, _0x0291)
+    if (now - R.lastPedScan) >= 0.20 then
+        R.lastPedScan = now
+        refreshCachedPeds(pc, now)
     end
 
-    local _0x029d = _0x0010(_0x0290.esp_dist or 500, 50, 1000)
-    local _0x029e = (_0x0290.esp_vis == 1) or (_0x0290.aim_on == 1 and _0x0290.aim_vis == 1 and _0x0290.aim_wallshot == 0)
-    local _0x029f = (_0x0293 and { X = _0x0293, Y = _0x0294, Z = _0x0295 }) or { X = 0, Y = 0, Z = 0 }
-    local _0x02a0 = 4
+    local maxDist = clamp(S.esp_dist or 500, 50, 1000)
+    local wantVisCheck = (S.esp_vis == 1) or (S.aim_on == 1 and S.aim_vis == 1 and S.aim_wallshot == 0)
+    local losOrigin = (camX and { X = camX, Y = camY, Z = camZ }) or { X = 0, Y = 0, Z = 0 }
+    local losBudget = 4
 
-    local _0x02a1 = _0x0039.cachedPeds
-    local _0x02a2 = #_0x02a1
-    local _0x02a3 = {}
+    local list = R.cachedPeds
+    local nList = #list
+    local results = {}
 
-    if _0x02a2 > 0 then
-        if _0x0039.losCursor > _0x02a2 then _0x0039.losCursor = 1 end
-        for _0x02a4 = 1, _0x02a2 do
-            local _0x02a5 = ((_0x0039.losCursor + _0x02a4 - 2) % _0x02a2) + 1
-            local _0x02a6 = _0x02a1[_0x02a5]
-            local _0x02a7 = _0x02a6.ped
-            local _0x02a8 = _0x02a6.meta
-            if _0x003a(_0x02a7) and _0x02a8.hp > 0.0 then
-                _0x02a8.animHp = _0x0014(_0x02a8.animHp, _0x02a8.hp, _0x0010(_0x0292 * 12.0, 0.0, 1.0))
-                local _0x02a9, _0x02aa, _0x02ab = _0x021b(_0x02a7)
-                if _0x02a9 then
-                    local _0x02ac = nil
-                    if _0x0296 then
-                        local _0x02ad, _0x02ae, _0x02af = _0x02a9 - _0x0296, _0x02aa - _0x0297, _0x02ab - _0x0298
-                        _0x02ac = _0x0008(_0x02ad * _0x02ad + _0x02ae * _0x02ae + _0x02af * _0x02af) / 100.0
+    if nList > 0 then
+        if R.losCursor > nList then R.losCursor = 1 end
+        for idx = 1, nList do
+            local i = ((R.losCursor + idx - 2) % nList) + 1
+            local entry = list[i]
+            local ped = entry.ped
+            local meta = entry.meta
+            if valid(ped) and meta.hp > 0.0 then
+                meta.animHp = lerp(meta.animHp, meta.hp, clamp(dt * 12.0, 0.0, 1.0))
+                local px, py, pz = readPedLocationFast(ped)
+                if px then
+                    local distM = nil
+                    if localX then
+                        local dx, dy, dz = px - localX, py - localY, pz - localZ
+                        distM = sqrt(dx * dx + dy * dy + dz * dz) / 100.0
                     end
-                    if not _0x02ac or _0x02ac <= _0x029d then
-                        if _0x029e and _0x02a0 > 0 and (not _0x02ac or _0x02ac <= 380.0) and (_0x0291 - _0x02a8.visT) >= 0.24 then
-                            _0x02a8.visT = _0x0291
-                            _0x02a0 = _0x02a0 - 1
-                            local _0x02b0, _0x02b1 = pcall(function() return _0x028f:LineOfSightTo(_0x02a7, _0x029f, false) end)
-                            _0x02a8.vis = _0x02b0 and (_0x02b1 == true) or false
+                    if not distM or distM <= maxDist then
+                        if wantVisCheck and losBudget > 0 and (not distM or distM <= 380.0) and (now - meta.visT) >= 0.24 then
+                            meta.visT = now
+                            losBudget = losBudget - 1
+                            local okLos, losRes = pcall(function() return pc:LineOfSightTo(ped, losOrigin, false) end)
+                            meta.vis = okLos and (losRes == true) or false
                         end
 
-                        local _0x02b2, _0x02b3, _0x02b4 = 0.0, 0.0, 0.0
-                        if _0x0290.aim_on == 1 and _0x0290.aim_pred == 1 and (not _0x02ac or _0x02ac <= 350.0) then
+                        local vx, vy, vz = 0.0, 0.0, 0.0
+                        if S.aim_on == 1 and S.aim_pred == 1 and (not distM or distM <= 350.0) then
                             pcall(function()
-                                local _0x02b5 = _0x02a7:GetVelocity()
-                                if _0x02b5 and _0x000e(_0x02b5.X) and _0x000e(_0x02b5.Y) and _0x000e(_0x02b5.Z) then
-                                    _0x02b2, _0x02b3, _0x02b4 = _0x02b5.X, _0x02b5.Y, _0x02b5.Z
+                                local v = ped:GetVelocity()
+                                if v and isFinite(v.X) and isFinite(v.Y) and isFinite(v.Z) then
+                                    vx, vy, vz = v.X, v.Y, v.Z
                                 end
                             end)
                         end
 
-                        local _0x02b6 = _0x02a8.halfH
-                        local _0x02b7 = _0x0039.idByPedAddr[_0x02a6.addr] or _0x0039.idByHandleAddr[_0x02a8.handleAddr] or _0x02a8.netId
-                        if _0x02b7 and _0x02b7 >= 0 and _0x02a8.directName and not _0x0039.nameById[_0x02b7] then
-                            _0x0039.nameById[_0x02b7] = _0x02a8.directName
+                        local hh = meta.halfH
+                        local serverId = R.idByPedAddr[entry.addr] or R.idByHandleAddr[meta.handleAddr] or meta.netId
+                        if serverId and serverId >= 0 and meta.directName and not R.nameById[serverId] then
+                            R.nameById[serverId] = meta.directName
                         end
 
-                        _0x02a3[#_0x02a3 + 1] = {
-                            addr = _0x02a6.addr, pedRef = _0x02a7,
-                            x = _0x02a9, y = _0x02aa, z = _0x02ab,
-                            vx = _0x02b2, vy = _0x02b3, vz = _0x02b4,
-                            hp = _0x02a8.hp, animHp = _0x02a8.animHp,
-                            armour = _0x02a8.armour, halfH = _0x02b6,
-                            serverId = _0x02b7 or -1,
-                            directName = _0x02a8.directName,
-                            vis = _0x02a8.vis,
-                            dist = _0x02ac,
+                        results[#results + 1] = {
+                            addr = entry.addr, pedRef = ped,
+                            x = px, y = py, z = pz,
+                            vx = vx, vy = vy, vz = vz,
+                            hp = meta.hp, animHp = meta.animHp,
+                            armour = meta.armour, halfH = hh,
+                            serverId = serverId or -1,
+                            directName = meta.directName,
+                            vis = meta.vis,
+                            dist = distM,
                         }
                     end
                 end
             end
         end
-        _0x0039.losCursor = (_0x0039.losCursor % _0x02a2) + 1
+        R.losCursor = (R.losCursor % nList) + 1
     end
 
-    _0x0039.activePlayers = #_0x02a3
-    return _0x02a3, _0x0296, _0x0297, _0x0298, _0x029b, _0x029c
+    R.activePlayers = #results
+    return results, localX, localY, localZ, aimKeyDown, lmbDown
 end
 
-local function _0x02b8(_0x02b9, _0x02ba)
-    local _0x02bb = _0x02b9.halfH
-    local _0x02bc = (_0x02ba == 1 and (_0x02b9.z + _0x02bb * 0.72))
-        or (_0x02ba == 2 and (_0x02b9.z + _0x02bb * 0.28))
-        or (_0x02b9.z - _0x02bb * 0.12)
+local function getTargetBonePos(sp, partIdx)
+    local hh = sp.halfH
+    local fallbackZ = (partIdx == 1 and (sp.z + hh * 0.72))
+        or (partIdx == 2 and (sp.z + hh * 0.28))
+        or (sp.z - hh * 0.12)
 
-    if _0x02b9.dist and _0x02b9.dist > 180.0 then
-        return _0x02b9.x, _0x02b9.y, _0x02bc
+    if sp.dist and sp.dist > 180.0 then
+        return sp.x, sp.y, fallbackZ
     end
 
-    local _0x02bd = nil
+    local bp = nil
     pcall(function()
-        local _0x02be = _0x02b9.pedRef.mesh
-        if _0x003a(_0x02be) then
-            local _0x02bf = _0x020c(_0x02be)
-            if _0x02bf then
-                local _0x02c0 = (_0x02ba == 1 and _0x02bf.head) or (_0x02ba == 2 and _0x02bf.chest) or _0x02bf.pelvis
-                if _0x02c0 then _0x02bd = _0x0216(_0x02be, _0x02c0) end
+        local m = sp.pedRef.mesh
+        if valid(m) then
+            local bones = resolveSkeletonBones(m)
+            if bones then
+                local bn = (partIdx == 1 and bones.head) or (partIdx == 2 and bones.chest) or bones.pelvis
+                if bn then bp = getBonePos(m, bn) end
             end
         end
     end)
-    if _0x02bd then return _0x02bd.x, _0x02bd.y, _0x02bd.z end
-    return _0x02b9.x, _0x02b9.y, _0x02bc
+    if bp then return bp.x, bp.y, bp.z end
+    return sp.x, sp.y, fallbackZ
 end
 
-local function _0x02c1(_0x02c2, _0x02c3, _0x02c4, _0x02c5, _0x02c6)
-    local _0x02c7 = {}
-    local _0x02c8, _0x02c9, _0x02ca
-    if _0x003a(_0x02c3) then
-        _0x02c8, _0x02c9, _0x02ca = pcall(function()
-            return _0x02c3:ProjectWorldLocationToWidgetPosition(_0x02c2, { X = _0x02c4, Y = _0x02c5, Z = _0x02c6 }, _0x02c7, false)
+local function projectPoint(pc, wll, wx, wy, wz)
+    local out = {}
+    local ok, vis, extra
+    if valid(wll) then
+        ok, vis, extra = pcall(function()
+            return wll:ProjectWorldLocationToWidgetPosition(pc, { X = wx, Y = wy, Z = wz }, out, false)
         end)
     else
-        _0x02c8, _0x02c9, _0x02ca = pcall(function()
-            return _0x02c2:ProjectWorldLocationToScreen({ X = _0x02c4, Y = _0x02c5, Z = _0x02c6 }, _0x02c7, false)
+        ok, vis, extra = pcall(function()
+            return pc:ProjectWorldLocationToScreen({ X = wx, Y = wy, Z = wz }, out, false)
         end)
     end
-    if not (_0x02c8 and _0x02c9 == true) then return nil, nil end
-    local _0x02cb, _0x02cc = _0x02c7.X, _0x02c7.Y
-    if not (_0x000e(_0x02cb) and _0x000e(_0x02cc)) and (type(_0x02ca) == (__tsG_c("\169\182\215\1\26")) or type(_0x02ca) == (__tsG_c("\170\200\218\7\25\54\105\118"))) then
-        _0x02cb, _0x02cc = _0x02ca.X, _0x02ca.Y
+    if not (ok and vis == true) then return nil, nil end
+    local sx, sy = out.X, out.Y
+    if not (isFinite(sx) and isFinite(sy)) and (type(extra) == "table" or type(extra) == "userdata") then
+        sx, sy = extra.X, extra.Y
     end
-    if not (_0x000e(_0x02cb) and _0x000e(_0x02cc)) then return nil, nil end
-    return _0x02cb, _0x02cc
+    if not (isFinite(sx) and isFinite(sy)) then return nil, nil end
+    return sx, sy
 end
 
-local function _0x02cd(_0x02ce)
-    if _0x02ce.hidden then return end
-    _0x0058(_0x02ce.glow1, 1); _0x0058(_0x02ce.neonBox, 1); _0x0058(_0x02ce.fill, 1)
-    for _0x02cf = 1, 8 do _0x0058(_0x02ce.fg[_0x02cf], 1); _0x0058(_0x02ce.bg[_0x02cf], 1) end
-    _0x0058(_0x02ce.hpBg, 1); _0x0058(_0x02ce.hpTrail, 1); _0x0058(_0x02ce.hpFill, 1)
-    _0x0058(_0x02ce.armBg, 1); _0x0058(_0x02ce.armFill, 1)
-    _0x0058(_0x02ce.pill, 1); _0x0058(_0x02ce.cleanText, 1)
-    _0x0058(_0x02ce.botLabel, 1); _0x0058(_0x02ce.line, 1)
-    _0x02ce.hidden = true
+local function hideSlot(slot)
+    if slot.hidden then return end
+    setVis(slot.glow1, 1); setVis(slot.neonBox, 1); setVis(slot.fill, 1)
+    for i = 1, 8 do setVis(slot.fg[i], 1); setVis(slot.bg[i], 1) end
+    setVis(slot.hpBg, 1); setVis(slot.hpTrail, 1); setVis(slot.hpFill, 1)
+    setVis(slot.armBg, 1); setVis(slot.armFill, 1)
+    setVis(slot.pill, 1); setVis(slot.cleanText, 1)
+    setVis(slot.botLabel, 1); setVis(slot.line, 1)
+    slot.hidden = true
 end
 
-local function _0x02d0()
-    for _0x02d1 = 1, #_0x0039.slots do _0x02cd(_0x0039.slots[_0x02d1]) end
-    for _0x02d2 = 1, #_0x0039.arrows do _0x0058(_0x0039.arrows[_0x02d2].img, 1) end
-    _0x0058(_0x0039.fovOuter, 1); _0x0058(_0x0039.fovInner, 1)
-    _0x0058(_0x0039.retOuter, 1); _0x0058(_0x0039.retInner, 1); _0x0058(_0x0039.retLine, 1)
-    _0x0058(_0x0039.wmRoot, 1); _0x0058(_0x0039.toastRoot, 1)
+local function hideAllVisuals()
+    for i = 1, #R.slots do hideSlot(R.slots[i]) end
+    for i = 1, #R.arrows do setVis(R.arrows[i].img, 1) end
+    setVis(R.fovOuter, 1); setVis(R.fovInner, 1)
+    setVis(R.retOuter, 1); setVis(R.retInner, 1); setVis(R.retLine, 1)
+    setVis(R.wmRoot, 1); setVis(R.toastRoot, 1)
 end
 
-function _0x0001.destroy()
-    if _0x003a(_0x0039.hud) then pcall(function() _0x0039.hud:RemoveFromParent() end) end
-    _0x0039.hud = nil; _0x0039.canvas = nil; _0x0039.slots = {}; _0x0039.arrows = {}
-    _0x0039.fovOuter = nil; _0x0039.fovInner = nil
-    _0x0039.retOuter = nil; _0x0039.retInner = nil; _0x0039.retLine = nil
-    _0x0039.wmRoot = nil; _0x0039.wmSlot = nil; _0x0039.toastRoot = nil; _0x0039.toastSlot = nil
-    _0x0039.lastWmStr = (__tsG_c("")); _0x0039.lastWmPos = 0
-    _0x0033 = setmetatable({}, { __mode = (__tsG_c("\160")) })
-    _0x0034    = setmetatable({}, { __mode = (__tsG_c("\160")) })
-    _0x0035    = setmetatable({}, { __mode = (__tsG_c("\160")) })
-    _0x0036  = setmetatable({}, { __mode = (__tsG_c("\160")) })
-    _0x0037  = setmetatable({}, { __mode = (__tsG_c("\160")) })
-    _0x0038  = setmetatable({}, { __mode = (__tsG_c("\160")) })
-    _0x0039.cachedSingletons = {}; _0x0039.singletonRetry = {}; _0x0039.cachedPeds = {}
-    _0x0039.iaLook = nil; _0x0039.aimPrevYaw = nil; _0x0039.aimPrevPitch = nil
+function Core.destroy()
+    pcall(hb_restore)
+    if valid(R.hud) then pcall(function() R.hud:RemoveFromParent() end) end
+    R.hud = nil; R.canvas = nil; R.slots = {}; R.arrows = {}
+    R.fovOuter = nil; R.fovInner = nil
+    R.retOuter = nil; R.retInner = nil; R.retLine = nil
+    R.wmRoot = nil; R.wmSlot = nil; R.toastRoot = nil; R.toastSlot = nil
+    R.lastWmStr = ""; R.lastWmPos = 0
+    roundedCache = setmetatable({}, { __mode = "k" })
+    rectCache    = setmetatable({}, { __mode = "k" })
+    visCacheW    = setmetatable({}, { __mode = "k" })
+    colorCacheW  = setmetatable({}, { __mode = "k" })
+    angleCacheW  = setmetatable({}, { __mode = "k" })
+    scaleCacheW  = setmetatable({}, { __mode = "k" })
+    R.cachedSingletons = {}; R.singletonRetry = {}; R.cachedPeds = {}
+    R.iaLook = nil; R.aimPrevYaw = nil; R.aimPrevPitch = nil
 end
 
-function _0x0001.isAlive()
-    return _0x003a(_0x0039.hud) and _0x003a(_0x0039.canvas)
+function Core.isAlive()
+    return valid(R.hud) and valid(R.canvas)
 end
 
-local function _0x02d3()
-    local _0x02d4, _0x02d5 = pcall(FindAllOf, (__tsG_c("\138\200\218\7\12\62\89\124\154\201")))
-    if not (_0x02d4 and type(_0x02d5) == (__tsG_c("\169\182\215\1\26"))) then return end
-    local _0x02d6 = 0
-    for _0x02d7 = 1, _0x0006(#_0x02d5, 256) do
-        local _0x02d8 = _0x02d5[_0x02d7]
-        if _0x003a(_0x02d8) and not _0x003e(_0x02d8) then
-            local _0x02d9 = false
-            local _0x02da, _0x02db = pcall(function() return _0x02d8:GetFullName() end)
-            if _0x02da and type(_0x02db) == (__tsG_c("\168\201\231\254\35\60")) and _0x02db:find((__tsG_c("\137\200\234\0\30\78\100\130\158\157\234\249")), 1, true) then _0x02d9 = true end
-            if not _0x02d9 then
+local function purgeStaleHudWidgets()
+    local ok, list = pcall(FindAllOf, "UserWidget")
+    if not (ok and type(list) == "table") then return end
+    local removed = 0
+    for i = 1, min(#list, 256) do
+        local uw = list[i]
+        if valid(uw) and not isDefaultObj(uw) then
+            local kill = false
+            local okN, fn = pcall(function() return uw:GetFullName() end)
+            if okN and type(fn) == "string" and fn:find("TsukiyomiHud", 1, true) then kill = true end
+            if not kill then
                 pcall(function()
-                    local _0x02dc = _0x02d8.WidgetTree
-                    if _0x003a(_0x02dc) and _0x003a(_0x02dc.RootWidget) and _0x02dc.RootWidget:IsA((__tsG_c("\100\168\216\7\30\69\105\68\138\162\188\195\248\54\99\139\150\200\197\246\35\58\97"))) then
-                        local _0x02dd = _0x02dc.RootWidget.Slots
-                        if _0x02dd and type(_0x02dd:GetArrayNum()) == (__tsG_c("\163\202\226\247\26\71")) and _0x02dd:GetArrayNum() > 140 then _0x02d9 = true end
+                    local wt = uw.WidgetTree
+                    if valid(wt) and valid(wt.RootWidget) and wt.RootWidget:IsA("/Script/UMG.CanvasPanel") then
+                        local ch = wt.RootWidget.Slots
+                        if ch and type(ch:GetArrayNum()) == "number" and ch:GetArrayNum() > 140 then kill = true end
                     end
                 end)
             end
-            if _0x02d9 then
-                pcall(function() _0x02d8:SetVisibility(1); _0x02d8:RemoveFromParent(); _0x02d6 = _0x02d6 + 1 end)
+            if kill then
+                pcall(function() uw:SetVisibility(1); uw:RemoveFromParent(); removed = removed + 1 end)
             end
         end
     end
-    if _0x02d6 > 0 then print(string.format((__tsG_c("\144\201\232\10\32\62\110\132\162\190\210\181\24\65\90\118\163\186\217\181\40\73\86\129\154\117\189\234\249\245\108\126\153\188\218\9\40\15\21\58\153\95")), _0x02d6)) end
+    if removed > 0 then print(string.format("[tsukiyomi] cleaned stale HUD widgets: %d\n", removed)) end
 end
 
-function _0x0001.build(_0x02de, _0x02df)
-    _0x0001.destroy()
-    if not _0x003a(_0x02de) then return false end
-    _0x02d3()
+function Core.build(pc, texCache)
+    Core.destroy()
+    if not valid(pc) then return false end
+    purgeStaleHudWidgets()
 
-    local _0x02e0 = StaticFindObject((__tsG_c("\100\168\216\7\30\69\105\68\138\162\188\195\10\72\90\135\140\190\217\252\26\73")))
-    if not _0x003a(_0x02e0) then return false end
-    local _0x02e1 = nil
-    pcall(function() _0x02e1 = StaticConstructObject(_0x02e0, _0x02de, FName((__tsG_c("\137\200\234\0\30\78\100\130\158\157\234\249\12\62\89\124\154\201")))) end)
-    if not _0x003a(_0x02e1) then _0x02e1 = StaticConstructObject(_0x02e0, _0x02de) end
-    if not _0x003a(_0x02e1) then return false end
+    local uwCls = StaticFindObject("/Script/UMG.UserWidget")
+    if not valid(uwCls) then return false end
+    local w = nil
+    pcall(function() w = StaticConstructObject(uwCls, pc, FName("TsukiyomiHudWidget")) end)
+    if not valid(w) then w = StaticConstructObject(uwCls, pc) end
+    if not valid(w) then return false end
 
-    local _0x02e2 = _0x0081((__tsG_c("\100\168\216\7\30\69\105\68\138\162\188\195\12\62\89\124\154\201\201\7\26\58")), _0x02e1)
-    local _0x02e3 = _0x0081((__tsG_c("\100\168\216\7\30\69\105\68\138\162\188\195\248\54\99\139\150\200\197\246\35\58\97")), _0x02e2)
-    if not (_0x003a(_0x02e2) and _0x003a(_0x02e3)) then return false end
-    _0x02e1.WidgetTree = _0x02e2
-    _0x02e2.RootWidget = _0x02e3
-    _0x0058(_0x02e1, 3); _0x0058(_0x02e3, 3)
+    local tree = newObj("/Script/UMG.WidgetTree", w)
+    local canvas = newObj("/Script/UMG.CanvasPanel", tree)
+    if not (valid(tree) and valid(canvas)) then return false end
+    w.WidgetTree = tree
+    tree.RootWidget = canvas
+    setVis(w, 3); setVis(canvas, 3)
 
-    local _0x02e4 = StaticFindObject((__tsG_c("\100\168\216\7\30\69\105\68\138\162\188\195\247\68\103\121\154\199")))
-    local _0x02e5  = StaticFindObject((__tsG_c("\100\168\216\7\30\69\105\68\138\162\188\195\254\66\86\124\154")))
-    local _0x02e6   = StaticFindObject((__tsG_c("\100\168\216\7\30\69\105\68\138\162\188\195\9\58\109\137\119\193\228\248\32")))
-    local _0x02e7     = StaticFindObject((__tsG_c("\100\168\216\7\30\69\105\68\138\162\188\195\253\68\103\126\175\196\227\9\22\65\55\132\173")))
-    local _0x02e8     = StaticFindObject((__tsG_c("\100\168\216\7\30\69\105\68\138\162\188\195\8\62\111\122\119\196\237")))
+    local borderCls = StaticFindObject("/Script/UMG.Border")
+    local imageCls  = StaticFindObject("/Script/UMG.Image")
+    local textCls   = StaticFindObject("/Script/UMG.TextBlock")
+    local hbCls     = StaticFindObject("/Script/UMG.HorizontalBox")
+    local sbCls     = StaticFindObject("/Script/UMG.SizeBox")
 
-    local function _0x02e9(_0x02ea)
-        return (type(_0x02df) == (__tsG_c("\169\182\215\1\26")) and _0x003a(_0x02df[_0x02ea])) and _0x02df[_0x02ea] or nil
+    local function getTex(k)
+        return (type(texCache) == "table" and valid(texCache[k])) and texCache[k] or nil
     end
 
-    local _0x02eb   = _0x02e9((__tsG_c("\154\200\229\244\28\65\100\140")))
-    local _0x02ec     = _0x02e9((__tsG_c("\150\199\231\4\44\52\93\138\153")))
-    local _0x02ed  = _0x02e9((__tsG_c("\150\190\226\244\39\58\105\126\152\193\218")))
-    local _0x02ee  = _0x02e9((__tsG_c("\150\190\226\244\39\58\105\126\152\193\218\244\30\67\99\122\167")))
+    local espGlowTex   = getTex("esp_glow")
+    local arrowTex     = getTex("arrow_hud")
+    local retOuterTex  = getTex("aim_reticle")
+    local retInnerTex  = getTex("aim_reticle_inner")
 
-    local function _0x02ef(_0x02f0)
-        local _0x02f1 = StaticConstructObject(_0x02e4, _0x02e2)
+    local function mkBox(color)
+        local b = StaticConstructObject(borderCls, tree)
         pcall(function()
-            _0x02f1.Background.DrawAs = 1
-            _0x02f1.Background.TintColor = { SpecifiedColor = _0x002a.white, ColorUseRule = 0 }
-            _0x02f1:SetBrushColor(_0x02f0)
+            b.Background.DrawAs = 1
+            b.Background.TintColor = { SpecifiedColor = COL.white, ColorUseRule = 0 }
+            b:SetBrushColor(color)
         end)
-        _0x0058(_0x02f1, 1)
-        local _0x02f2 = _0x02e3:AddChildToCanvas(_0x02f1)
-        pcall(function() _0x02f2:SetAutoSize(false) end)
-        return _0x02f1, _0x02f2
+        setVis(b, 1)
+        local sl = canvas:AddChildToCanvas(b)
+        pcall(function() sl:SetAutoSize(false) end)
+        return b, sl
     end
 
-    local function _0x02f3(_0x02f4)
-        local _0x02f5 = StaticConstructObject(_0x02e4, _0x02e2)
-        _0x0072(_0x02f5, _0x02f4 or 6, _0x002a.clear, _0x002a.white, 1.5)
-        _0x0058(_0x02f5, 1)
-        local _0x02f6 = _0x02e3:AddChildToCanvas(_0x02f5)
-        pcall(function() _0x02f6:SetAutoSize(false) end)
-        return _0x02f5, _0x02f6
+    local function mkRound(radius)
+        local b = StaticConstructObject(borderCls, tree)
+        setRoundedBorder(b, radius or 6, COL.clear, COL.white, 1.5)
+        setVis(b, 1)
+        local sl = canvas:AddChildToCanvas(b)
+        pcall(function() sl:SetAutoSize(false) end)
+        return b, sl
     end
 
-    local function _0x02f7(_0x02f8, _0x02f9)
-        if _0x003a(_0x02f8) and _0x003a(_0x02e5) then
-            local _0x02fa = StaticConstructObject(_0x02e5, _0x02e2)
+    local function mkImage(tex, sliceFrac)
+        if valid(tex) and valid(imageCls) then
+            local img = StaticConstructObject(imageCls, tree)
             pcall(function()
-                _0x02fa:SetBrushFromTexture(_0x02f8, false)
-                if _0x02f9 and _0x02f9 > 0 then
-                    local _0x02fb = _0x02fa.Brush
-                    _0x02fb.DrawAs = 1
-                    local _0x02fc = _0x02fb.Margin
-                    _0x02fc.Left = _0x02f9; _0x02fc.Right = _0x02f9
-                    pcall(function() _0x02fc.top = _0x02f9; _0x02fc.bottom = _0x02f9 end)
-                    pcall(function() _0x02fc.Top = _0x02f9; _0x02fc.Bottom = _0x02f9 end)
+                img:SetBrushFromTexture(tex, false)
+                if sliceFrac and sliceFrac > 0 then
+                    local br = img.Brush
+                    br.DrawAs = 1
+                    local m = br.Margin
+                    m.Left = sliceFrac; m.Right = sliceFrac
+                    pcall(function() m.top = sliceFrac; m.bottom = sliceFrac end)
+                    pcall(function() m.Top = sliceFrac; m.Bottom = sliceFrac end)
                 end
-                _0x02fa:SetRenderTransformPivot({ X = 0.5, Y = 0.5 })
-                _0x02fa:SetColorAndOpacity(_0x002a.clear)
+                img:SetRenderTransformPivot({ X = 0.5, Y = 0.5 })
+                img:SetColorAndOpacity(COL.clear)
             end)
-            _0x0058(_0x02fa, 1)
-            local _0x02fd = _0x02e3:AddChildToCanvas(_0x02fa)
-            pcall(function() _0x02fd:SetAutoSize(false) end)
-            return _0x02fa, _0x02fd, true
+            setVis(img, 1)
+            local sl = canvas:AddChildToCanvas(img)
+            pcall(function() sl:SetAutoSize(false) end)
+            return img, sl, true
         end
         return nil, nil, false
     end
 
     -- 1. Слоты игроков
-    local _0x02fe = {}
-    for _0x02ff = 1, _0x002f do
-        local _0x0300, _0x0301, _0x0302 = _0x02f7(_0x02eb, _0x0031 / _0x0032)
-        local _0x0303, _0x0304 = _0x02f3(5)
-        local _0x0305, _0x0306 = _0x02f3(2)
+    local slots = {}
+    for i = 1, MAX_SLOTS do
+        local glow1, glow1Slot, hasGlowTex = mkImage(espGlowTex, GLOW_SLICE_PX / GLOW_TEX_SZ)
+        local neonBox, neonSlot = mkRound(5)
+        local fill, fillSlot = mkRound(2)
 
-        local _0x0307, _0x0308, _0x0309, _0x030a = {}, {}, {}, {}
-        for _0x030b = 1, 8 do
-            _0x0307[_0x030b], _0x0308[_0x030b] = _0x02ef(_0x002a.shadow)
-            _0x0309[_0x030b], _0x030a[_0x030b] = _0x02ef(_0x002a.white)
+        local bg, bgSlot, fg, fgSlot = {}, {}, {}, {}
+        for k = 1, 8 do
+            bg[k], bgSlot[k] = mkBox(COL.shadow)
+            fg[k], fgSlot[k] = mkBox(COL.white)
         end
 
-        local _0x030c, _0x030d       = _0x02ef(_0x002a.barBg)
-        local _0x030e, _0x030f = _0x02ef(_0x0027(_0x002a.white, 0.50))
-        local _0x0310, _0x0311   = _0x02ef(_0x002a.hpHigh)
-        local _0x0312, _0x0313     = _0x02ef(_0x002a.barBg)
-        local _0x0314, _0x0315 = _0x02ef(_0x002a.armour)
+        local hpBg, hpBgSlot       = mkBox(COL.barBg)
+        local hpTrail, hpTrailSlot = mkBox(withAlpha(COL.white, 0.50))
+        local hpFill, hpFillSlot   = mkBox(COL.hpHigh)
+        local armBg, armBgSlot     = mkBox(COL.barBg)
+        local armFill, armFillSlot = mkBox(COL.armour)
 
-        local _0x0316 = StaticConstructObject(_0x02e4, _0x02e2)
-        _0x0072(_0x0316, 5, _0x002a.pillBg, { R = 1, G = 1, B = 1, A = 0.16 }, 1.0)
+        local pill = StaticConstructObject(borderCls, tree)
+        setRoundedBorder(pill, 5, COL.pillBg, { R = 1, G = 1, B = 1, A = 0.16 }, 1.0)
         pcall(function()
-            _0x0316:SetPadding({ Left = 5, top = 2, Right = 6, bottom = 2 })
-            _0x0316:SetRenderTransformPivot({ X = 0.5, Y = 1.0 })
+            pill:SetPadding({ Left = 5, top = 2, Right = 6, bottom = 2 })
+            pill:SetRenderTransformPivot({ X = 0.5, Y = 1.0 })
         end)
-        local _0x0317 = StaticConstructObject(_0x02e7, _0x02e2)
-        local _0x0318 = StaticConstructObject(_0x02e4, _0x02e2)
-        _0x0072(_0x0318, 1.5, _0x002a.white, nil, 0)
-        local _0x0319 = StaticConstructObject(_0x02e8, _0x02e2)
-        pcall(function() _0x0319:SetWidthOverride(2.2); _0x0319:SetHeightOverride(10); _0x0319:SetContent(_0x0318) end)
-        local _0x031a = _0x0317:AddChildToHorizontalBox(_0x0319)
-        pcall(function() _0x031a:SetVerticalAlignment(2); _0x031a:SetPadding({ Left = 0, top = 0, Right = 4, bottom = 0 }) end)
-        local _0x031b = StaticConstructObject(_0x02e6, _0x02e2)
+        local hb = StaticConstructObject(hbCls, tree)
+        local pillAccent = StaticConstructObject(borderCls, tree)
+        setRoundedBorder(pillAccent, 1.5, COL.white, nil, 0)
+        local accBox = StaticConstructObject(sbCls, tree)
+        pcall(function() accBox:SetWidthOverride(2.2); accBox:SetHeightOverride(10); accBox:SetContent(pillAccent) end)
+        local s0 = hb:AddChildToHorizontalBox(accBox)
+        pcall(function() s0:SetVerticalAlignment(2); s0:SetPadding({ Left = 0, top = 0, Right = 4, bottom = 0 }) end)
+        local nameTb = StaticConstructObject(textCls, tree)
         pcall(function()
-            _0x031b.Font.Size = 10.5; _0x031b.Font.TypefaceFontName = FName((__tsG_c("\119\196\225\249")))
-            _0x031b:SetColorAndOpacity({ SpecifiedColor = _0x002a.text, ColorUseRule = 0 })
+            nameTb.Font.Size = 10.5; nameTb.Font.TypefaceFontName = FName("Bold")
+            nameTb:SetColorAndOpacity({ SpecifiedColor = COL.text, ColorUseRule = 0 })
         end)
-        local _0x031c = _0x0317:AddChildToHorizontalBox(_0x031b)
-        pcall(function() _0x031c:SetVerticalAlignment(2) end)
-        _0x0316:SetContent(_0x0317); _0x0058(_0x0316, 1)
-        local _0x031d = _0x02e3:AddChildToCanvas(_0x0316)
-        local _0x031e = pcall(function()
-            _0x031d:SetAutoSize(true)
-            _0x031d:SetAlignment({ X = 0.5, Y = 1.0 })
+        local s1 = hb:AddChildToHorizontalBox(nameTb)
+        pcall(function() s1:SetVerticalAlignment(2) end)
+        pill:SetContent(hb); setVis(pill, 1)
+        local pillSlot = canvas:AddChildToCanvas(pill)
+        local pillAligned = pcall(function()
+            pillSlot:SetAutoSize(true)
+            pillSlot:SetAlignment({ X = 0.5, Y = 1.0 })
         end)
 
-        local _0x031f = StaticConstructObject(_0x02e6, _0x02e2)
+        local cleanText = StaticConstructObject(textCls, tree)
         pcall(function()
-            _0x031f.Font.Size = 10.5; _0x031f.Font.TypefaceFontName = FName((__tsG_c("\119\196\225\249")))
-            _0x031f:SetColorAndOpacity({ SpecifiedColor = _0x002a.text, ColorUseRule = 0 })
-            _0x031f:SetShadowOffset({ X = 1, Y = 1 }); _0x031f:SetShadowColorAndOpacity(_0x002a.shadow)
-            _0x031f:SetRenderTransformPivot({ X = 0.5, Y = 1.0 })
+            cleanText.Font.Size = 10.5; cleanText.Font.TypefaceFontName = FName("Bold")
+            cleanText:SetColorAndOpacity({ SpecifiedColor = COL.text, ColorUseRule = 0 })
+            cleanText:SetShadowOffset({ X = 1, Y = 1 }); cleanText:SetShadowColorAndOpacity(COL.shadow)
+            cleanText:SetRenderTransformPivot({ X = 0.5, Y = 1.0 })
         end)
-        _0x0058(_0x031f, 1)
-        local _0x0320 = _0x02e3:AddChildToCanvas(_0x031f)
-        local _0x0321 = pcall(function()
-            _0x0320:SetAutoSize(true)
-            _0x0320:SetAlignment({ X = 0.5, Y = 1.0 })
+        setVis(cleanText, 1)
+        local cleanSlot = canvas:AddChildToCanvas(cleanText)
+        local cleanAligned = pcall(function()
+            cleanSlot:SetAutoSize(true)
+            cleanSlot:SetAlignment({ X = 0.5, Y = 1.0 })
         end)
 
-        local _0x0322 = StaticConstructObject(_0x02e6, _0x02e2)
+        local botLabel = StaticConstructObject(textCls, tree)
         pcall(function()
-            _0x0322.Font.Size = 9.5; _0x0322.Font.TypefaceFontName = FName((__tsG_c("\119\196\225\249")))
-            _0x0322:SetColorAndOpacity({ SpecifiedColor = _0x002a.muted, ColorUseRule = 0 })
-            _0x0322:SetShadowOffset({ X = 1, Y = 1 }); _0x0322:SetShadowColorAndOpacity(_0x002a.shadow)
-            _0x0322:SetRenderTransformPivot({ X = 0.5, Y = 0.0 })
+            botLabel.Font.Size = 9.5; botLabel.Font.TypefaceFontName = FName("Bold")
+            botLabel:SetColorAndOpacity({ SpecifiedColor = COL.muted, ColorUseRule = 0 })
+            botLabel:SetShadowOffset({ X = 1, Y = 1 }); botLabel:SetShadowColorAndOpacity(COL.shadow)
+            botLabel:SetRenderTransformPivot({ X = 0.5, Y = 0.0 })
         end)
-        _0x0058(_0x0322, 1)
-        local _0x0323 = _0x02e3:AddChildToCanvas(_0x0322)
-        local _0x0324 = pcall(function()
-            _0x0323:SetAutoSize(true)
-            _0x0323:SetAlignment({ X = 0.5, Y = 0.0 })
+        setVis(botLabel, 1)
+        local botSlot = canvas:AddChildToCanvas(botLabel)
+        local botAligned = pcall(function()
+            botSlot:SetAutoSize(true)
+            botSlot:SetAlignment({ X = 0.5, Y = 0.0 })
         end)
 
-        local _0x0325, _0x0326 = _0x02ef(_0x002a.white)
-        pcall(function() _0x0325:SetRenderTransformPivot({ X = 0.5, Y = 0.0 }) end)
+        local line, lineSlot = mkBox(COL.white)
+        pcall(function() line:SetRenderTransformPivot({ X = 0.5, Y = 0.0 }) end)
 
-        _0x02fe[_0x02ff] = {
-            glow1 = _0x0300, glow1Slot = _0x0301, hasGlowTex = _0x0302, lastGlowSz = 0,
-            neonBox = _0x0303, neonSlot = _0x0304,
-            fill = _0x0305, fillSlot = _0x0306,
-            bg = _0x0307, bgSlot = _0x0308, fg = _0x0309, fgSlot = _0x030a,
-            hpBg = _0x030c, hpBgSlot = _0x030d, hpTrail = _0x030e, hpTrailSlot = _0x030f,
-            hpFill = _0x0310, hpFillSlot = _0x0311,
-            armBg = _0x0312, armBgSlot = _0x0313, armFill = _0x0314, armFillSlot = _0x0315,
-            pill = _0x0316, pillSlot = _0x031d, pillAccent = _0x0318, nameTb = _0x031b, pillAligned = _0x031e,
-            cleanText = _0x031f, cleanSlot = _0x0320, cleanAligned = _0x0321,
-            botLabel = _0x0322, botSlot = _0x0323, botAligned = _0x0324,
-            line = _0x0325, lineSlot = _0x0326,
-            hidden = true, lastName = (__tsG_c("")), lastClean = (__tsG_c("")), lastBot = (__tsG_c("")), lastFont = 0,
+        slots[i] = {
+            glow1 = glow1, glow1Slot = glow1Slot, hasGlowTex = hasGlowTex, lastGlowSz = 0,
+            neonBox = neonBox, neonSlot = neonSlot,
+            fill = fill, fillSlot = fillSlot,
+            bg = bg, bgSlot = bgSlot, fg = fg, fgSlot = fgSlot,
+            hpBg = hpBg, hpBgSlot = hpBgSlot, hpTrail = hpTrail, hpTrailSlot = hpTrailSlot,
+            hpFill = hpFill, hpFillSlot = hpFillSlot,
+            armBg = armBg, armBgSlot = armBgSlot, armFill = armFill, armFillSlot = armFillSlot,
+            pill = pill, pillSlot = pillSlot, pillAccent = pillAccent, nameTb = nameTb, pillAligned = pillAligned,
+            cleanText = cleanText, cleanSlot = cleanSlot, cleanAligned = cleanAligned,
+            botLabel = botLabel, botSlot = botSlot, botAligned = botAligned,
+            line = line, lineSlot = lineSlot,
+            hidden = true, lastName = "", lastClean = "", lastBot = "", lastFont = 0,
         }
     end
 
     -- 2. Стрелки врагов за экраном
-    local _0x0327 = {}
-    for _0x0328 = 1, _0x0030 do
-        local _0x0329, _0x032a = _0x02f7(_0x02ec, 0)
-        _0x0327[_0x0328] = { img = _0x0329, slot = _0x032a }
+    local arrows = {}
+    for i = 1, MAX_ARROWS do
+        local aImg, aSlot = mkImage(arrowTex, 0)
+        arrows[i] = { img = aImg, slot = aSlot }
     end
 
     -- 3. Чистый круг FOV
-    local _0x032b, _0x032c = _0x02f3(50)
-    local _0x032d, _0x032e = _0x02f3(10)
+    local fovOuter, fovOuterSlot = mkRound(50)
+    local fovInner, fovInnerSlot = mkRound(10)
 
     -- 4. Анимированный маркер цели
-    local _0x032f, _0x0330, _0x0331 = _0x02f7(_0x02ed, 0)
-    local _0x0332, _0x0333, _0x0334 = _0x02f7(_0x02ee, 0)
-    local _0x0335, _0x0336 = _0x02ef(_0x002a.white)
-    pcall(function() _0x0335:SetRenderTransformPivot({ X = 0.5, Y = 0.0 }) end)
+    local retOuter, retOuterSlot, hasRetOuter = mkImage(retOuterTex, 0)
+    local retInner, retInnerSlot, hasRetInner = mkImage(retInnerTex, 0)
+    local retLine, retLineSlot = mkBox(COL.white)
+    pcall(function() retLine:SetRenderTransformPivot({ X = 0.5, Y = 0.0 }) end)
 
     -- 5. Тематическая HUD-панель
-    local _0x0337 = StaticConstructObject(_0x02e4, _0x02e2)
-    _0x0072(_0x0337, 8, _0x001c((__tsG_c("\101\141\165\215\230\6")), 0.84), { R = 1, G = 1, B = 1, A = 0.20 }, 1.1)
-    pcall(function() _0x0337:SetPadding({ Left = 10, top = 5, Right = 12, bottom = 5 }) end)
-    local _0x0338 = StaticConstructObject(_0x02e7, _0x02e2)
-    local _0x0339 = StaticConstructObject(_0x02e4, _0x02e2)
-    _0x0072(_0x0339, 1.5, _0x002a.white, nil, 0)
-    local _0x033a = StaticConstructObject(_0x02e8, _0x02e2)
-    pcall(function() _0x033a:SetWidthOverride(3); _0x033a:SetHeightOverride(13); _0x033a:SetContent(_0x0339) end)
-    local _0x033b = _0x0338:AddChildToHorizontalBox(_0x033a)
-    pcall(function() _0x033b:SetVerticalAlignment(2); _0x033b:SetPadding({ Left = 0, top = 0, Right = 8, bottom = 0 }) end)
-    local _0x033c = StaticConstructObject(_0x02e6, _0x02e2)
+    local wmBg = StaticConstructObject(borderCls, tree)
+    setRoundedBorder(wmBg, 8, hexLinear("080B11", 0.84), { R = 1, G = 1, B = 1, A = 0.20 }, 1.1)
+    pcall(function() wmBg:SetPadding({ Left = 10, top = 5, Right = 12, bottom = 5 }) end)
+    local whb = StaticConstructObject(hbCls, tree)
+    local wmDot = StaticConstructObject(borderCls, tree)
+    setRoundedBorder(wmDot, 1.5, COL.white, nil, 0)
+    local dotBox = StaticConstructObject(sbCls, tree)
+    pcall(function() dotBox:SetWidthOverride(3); dotBox:SetHeightOverride(13); dotBox:SetContent(wmDot) end)
+    local ds0 = whb:AddChildToHorizontalBox(dotBox)
+    pcall(function() ds0:SetVerticalAlignment(2); ds0:SetPadding({ Left = 0, top = 0, Right = 8, bottom = 0 }) end)
+    local wmText = StaticConstructObject(textCls, tree)
     pcall(function()
-        _0x033c.Font.Size = 10.5; _0x033c.Font.TypefaceFontName = FName((__tsG_c("\119\196\225\249")))
-        _0x033c:SetColorAndOpacity({ SpecifiedColor = _0x002a.text, ColorUseRule = 0 })
+        wmText.Font.Size = 10.5; wmText.Font.TypefaceFontName = FName("Bold")
+        wmText:SetColorAndOpacity({ SpecifiedColor = COL.text, ColorUseRule = 0 })
     end)
-    local _0x033d = _0x0338:AddChildToHorizontalBox(_0x033c)
-    pcall(function() _0x033d:SetVerticalAlignment(2) end)
-    _0x0337:SetContent(_0x0338); _0x0058(_0x0337, 1)
-    local _0x033e = _0x02e3:AddChildToCanvas(_0x0337)
-    pcall(function() _0x033e:SetAutoSize(true); _0x033e:SetPosition({ X = 14, Y = 14 }) end)
+    local ds1 = whb:AddChildToHorizontalBox(wmText)
+    pcall(function() ds1:SetVerticalAlignment(2) end)
+    wmBg:SetContent(whb); setVis(wmBg, 1)
+    local wmSlot = canvas:AddChildToCanvas(wmBg)
+    pcall(function() wmSlot:SetAutoSize(true); wmSlot:SetPosition({ X = 14, Y = 14 }) end)
 
     -- 6. HUD-тост
-    local _0x033f = StaticConstructObject(_0x02e4, _0x02e2)
-    _0x0072(_0x033f, 8, _0x002a.toastBg, { R = 1, G = 1, B = 1, A = 0.16 }, 1.0)
-    pcall(function() _0x033f:SetPadding({ Left = 12, top = 7, Right = 14, bottom = 7 }) end)
-    local _0x0340 = StaticConstructObject(_0x02e7, _0x02e2)
-    local _0x0341 = StaticConstructObject(_0x02e4, _0x02e2)
-    _0x0072(_0x0341, 3, _0x002a.white, nil, 0)
-    local _0x0342 = StaticConstructObject(_0x02e8, _0x02e2)
-    pcall(function() _0x0342:SetWidthOverride(6); _0x0342:SetHeightOverride(6); _0x0342:SetContent(_0x0341) end)
-    local _0x0343 = _0x0340:AddChildToHorizontalBox(_0x0342)
-    pcall(function() _0x0343:SetVerticalAlignment(2); _0x0343:SetPadding({ Left = 0, top = 0, Right = 8, bottom = 0 }) end)
-    local _0x0344 = StaticConstructObject(_0x02e6, _0x02e2)
+    local toastBg = StaticConstructObject(borderCls, tree)
+    setRoundedBorder(toastBg, 8, COL.toastBg, { R = 1, G = 1, B = 1, A = 0.16 }, 1.0)
+    pcall(function() toastBg:SetPadding({ Left = 12, top = 7, Right = 14, bottom = 7 }) end)
+    local thb = StaticConstructObject(hbCls, tree)
+    local toastDot = StaticConstructObject(borderCls, tree)
+    setRoundedBorder(toastDot, 3, COL.white, nil, 0)
+    local tDotBox = StaticConstructObject(sbCls, tree)
+    pcall(function() tDotBox:SetWidthOverride(6); tDotBox:SetHeightOverride(6); tDotBox:SetContent(toastDot) end)
+    local ts0 = thb:AddChildToHorizontalBox(tDotBox)
+    pcall(function() ts0:SetVerticalAlignment(2); ts0:SetPadding({ Left = 0, top = 0, Right = 8, bottom = 0 }) end)
+    local toastText = StaticConstructObject(textCls, tree)
     pcall(function()
-        _0x0344.Font.Size = 11; _0x0344.Font.TypefaceFontName = FName((__tsG_c("\119\196\225\249")))
-        _0x0344:SetColorAndOpacity({ SpecifiedColor = _0x002a.text, ColorUseRule = 0 })
+        toastText.Font.Size = 11; toastText.Font.TypefaceFontName = FName("Bold")
+        toastText:SetColorAndOpacity({ SpecifiedColor = COL.text, ColorUseRule = 0 })
     end)
-    local _0x0345 = _0x0340:AddChildToHorizontalBox(_0x0344)
-    pcall(function() _0x0345:SetVerticalAlignment(2) end)
-    _0x033f:SetContent(_0x0340); _0x0058(_0x033f, 1)
-    local _0x0346 = _0x02e3:AddChildToCanvas(_0x033f)
-    pcall(function() _0x0346:SetAutoSize(true) end)
+    local ts1 = thb:AddChildToHorizontalBox(toastText)
+    pcall(function() ts1:SetVerticalAlignment(2) end)
+    toastBg:SetContent(thb); setVis(toastBg, 1)
+    local toastSlot = canvas:AddChildToCanvas(toastBg)
+    pcall(function() toastSlot:SetAutoSize(true) end)
 
-    local _0x0347 = pcall(function()
-        _0x02e1:SetOwningPlayer(_0x02de)
-        _0x02e1:AddToViewport(900)
+    local okAdd = pcall(function()
+        w:SetOwningPlayer(pc)
+        w:AddToViewport(900)
     end)
-    if not _0x0347 then return false end
+    if not okAdd then return false end
 
-    _0x0039.hud = _0x02e1; _0x0039.canvas = _0x02e3; _0x0039.slots = _0x02fe; _0x0039.arrows = _0x0327
-    _0x0039.fovOuter = _0x032b; _0x0039.fovOuterSlot = _0x032c
-    _0x0039.fovInner = _0x032d; _0x0039.fovInnerSlot = _0x032e
-    _0x0039.retOuter = _0x032f; _0x0039.retOuterSlot = _0x0330; _0x0039.hasRetOuter = _0x0331
-    _0x0039.retInner = _0x0332; _0x0039.retInnerSlot = _0x0333; _0x0039.hasRetInner = _0x0334
-    _0x0039.retLine = _0x0335; _0x0039.retLineSlot = _0x0336
-    _0x0039.wmRoot = _0x0337; _0x0039.wmSlot = _0x033e; _0x0039.wmText = _0x033c; _0x0039.wmDot = _0x0339
-    _0x0039.toastRoot = _0x033f; _0x0039.toastSlot = _0x0346; _0x0039.toastDot = _0x0341; _0x0039.toastText = _0x0344
-    _0x0039.lastWmStr = (__tsG_c("")); _0x0039.lastWmPos = 0
+    R.hud = w; R.canvas = canvas; R.slots = slots; R.arrows = arrows
+    R.fovOuter = fovOuter; R.fovOuterSlot = fovOuterSlot
+    R.fovInner = fovInner; R.fovInnerSlot = fovInnerSlot
+    R.retOuter = retOuter; R.retOuterSlot = retOuterSlot; R.hasRetOuter = hasRetOuter
+    R.retInner = retInner; R.retInnerSlot = retInnerSlot; R.hasRetInner = hasRetInner
+    R.retLine = retLine; R.retLineSlot = retLineSlot
+    R.wmRoot = wmBg; R.wmSlot = wmSlot; R.wmText = wmText; R.wmDot = wmDot
+    R.toastRoot = toastBg; R.toastSlot = toastSlot; R.toastDot = toastDot; R.toastText = toastText
+    R.lastWmStr = ""; R.lastWmPos = 0
     return true
 end
 
-local function _0x0348(_0x0349, _0x034a, _0x034b, _0x034c, _0x034d, _0x034e, _0x034f, _0x0350, _0x0351, _0x0352, _0x0353, _0x0354, _0x0355)
-    local _0x0356 = _0x034c - _0x034a
-    local _0x0357 = _0x034d - _0x034b
-    local _0x0358 = _0x034e.esp_style or 1
-    local _0x0359 = _0x0010(_0x0357 / 45.0, 0.65, 1.0)
-    local _0x035a = _0x0010(((_0x034e.esp_thick or 1.6) * _0x0359) + (_0x0351 and 0.30 or 0.0), 1.0, 3.6)
+local function drawBox(slot, x1, y1, x2, y2, S, boxCol, glowCol, isLocked, pulse, lockPulse, visEnum, colEnum)
+    local w = x2 - x1
+    local h = y2 - y1
+    local style = S.esp_style or 1
+    local sizeK = clamp(h / 45.0, 0.65, 1.0)
+    local thick = clamp(((S.esp_thick or 1.6) * sizeK) + (isLocked and 0.30 or 0.0), 1.0, 3.6)
 
-    if _0x034e.esp_glow == 1 and _0x0358 ~= 4 and _0x0349.hasGlowTex and _0x003a(_0x0349.glow1) then
-        local _0x035b = _0x0010((_0x034e.esp_glow_str or 65) / 100.0, 0.08, 1.0)
-        local _0x035c = _0x0010(_0x034e.esp_glow_rad or 12, 6, 22)
-        local _0x035d = _0x0006(_0x035c, _0x0007(4.0, _0x0357 * 0.28))
-        local _0x035e = 1.0
-        if _0x034e.esp_pulse == 1 then
-            if _0x0351 then
-                _0x035e = 0.58 + 0.42 * _0x0353
-                _0x035d = _0x035d + _0x0006(2.0, _0x0357 * 0.04) * _0x0353
+    if S.esp_glow == 1 and style ~= 4 and slot.hasGlowTex and valid(slot.glow1) then
+        local gStr = clamp((S.esp_glow_str or 65) / 100.0, 0.08, 1.0)
+        local basePad = clamp(S.esp_glow_rad or 12, 6, 22)
+        local gPad = min(basePad, max(4.0, h * 0.28))
+        local pMul = 1.0
+        if S.esp_pulse == 1 then
+            if isLocked then
+                pMul = 0.58 + 0.42 * lockPulse
+                gPad = gPad + min(2.0, h * 0.04) * lockPulse
             else
-                _0x035e = 0.50 + 0.50 * _0x0352
-                _0x035d = _0x035d + _0x0006(1.2, _0x0357 * 0.025) * _0x0352
+                pMul = 0.50 + 0.50 * pulse
+                gPad = gPad + min(1.2, h * 0.025) * pulse
             end
         end
 
-        local _0x035f = _0x0005((_0x035d / _0x0031) * _0x0032 + 0.5)
-        if _0x0004(_0x0349.lastGlowSz - _0x035f) >= 2 then
-            _0x0349.lastGlowSz = _0x035f
+        local imgSz = floor((gPad / GLOW_SLICE_PX) * GLOW_TEX_SZ + 0.5)
+        if abs(slot.lastGlowSz - imgSz) >= 2 then
+            slot.lastGlowSz = imgSz
             pcall(function()
-                _0x0349.glow1.Brush.ImageSize.X = _0x035f
-                _0x0349.glow1.Brush.ImageSize.Y = _0x035f
+                slot.glow1.Brush.ImageSize.X = imgSz
+                slot.glow1.Brush.ImageSize.Y = imgSz
             end)
         end
 
-        _0x005b(_0x0349.glow1Slot, _0x034a - _0x035d, _0x034b - _0x035d, _0x0356 + _0x035d * 2.0, _0x0357 + _0x035d * 2.0)
-        _0x006a(_0x0349.glow1, _0x0027(_0x0350, _0x0010(0.90 * _0x035b * _0x035e, 0.05, 1.0)))
-        _0x0058(_0x0349.glow1, _0x0354)
+        setRect(slot.glow1Slot, x1 - gPad, y1 - gPad, w + gPad * 2.0, h + gPad * 2.0)
+        setImgColor(slot.glow1, withAlpha(glowCol, clamp(0.90 * gStr * pMul, 0.05, 1.0)))
+        setVis(slot.glow1, visEnum)
     else
-        _0x0058(_0x0349.glow1, _0x0355)
+        setVis(slot.glow1, colEnum)
     end
 
-    local _0x0360 = _0x0010((_0x034e.esp_fill_a or 7) / 100.0, 0.0, 0.35)
-    local _0x0361 = (_0x034e.esp_glow == 1) and _0x0007(_0x0360, 0.04) or _0x0360
-    if _0x034e.esp_pulse == 1 and _0x034e.esp_glow == 1 and _0x0361 > 0.005 then
-        _0x0361 = _0x0361 * (0.72 + 0.28 * (_0x0351 and _0x0353 or _0x0352))
+    local baseFill = clamp((S.esp_fill_a or 7) / 100.0, 0.0, 0.35)
+    local fillA = (S.esp_glow == 1) and max(baseFill, 0.04) or baseFill
+    if S.esp_pulse == 1 and S.esp_glow == 1 and fillA > 0.005 then
+        fillA = fillA * (0.72 + 0.28 * (isLocked and lockPulse or pulse))
     end
-    if _0x0361 > 0.005 and _0x0358 ~= 4 then
-        local _0x0362 = (_0x0358 == 3) and _0x0006(_0x0010(_0x034e.esp_round or 6, 2, 16), _0x0357 * 0.25) or 2.0
-        _0x005b(_0x0349.fillSlot, _0x034a, _0x034b, _0x0356, _0x0357)
-        _0x0072(_0x0349.fill, _0x0362, _0x0027(_0x0350, _0x0010(_0x0361 + (_0x0351 and 0.04 or 0.0), 0.0, 0.40)), nil, 0)
-        _0x0058(_0x0349.fill, _0x0354)
+    if fillA > 0.005 and style ~= 4 then
+        local rFill = (style == 3) and min(clamp(S.esp_round or 6, 2, 16), h * 0.25) or 2.0
+        setRect(slot.fillSlot, x1, y1, w, h)
+        setRoundedBorder(slot.fill, rFill, withAlpha(glowCol, clamp(fillA + (isLocked and 0.04 or 0.0), 0.0, 0.40)), nil, 0)
+        setVis(slot.fill, visEnum)
     else
-        _0x0058(_0x0349.fill, _0x0355)
+        setVis(slot.fill, colEnum)
     end
 
-    if _0x0358 == 3 then
-        local _0x0363 = _0x0006(_0x0010(_0x034e.esp_round or 6, 2, 18), _0x0357 * 0.25)
-        _0x005b(_0x0349.neonSlot, _0x034a, _0x034b, _0x0356, _0x0357)
-        _0x0072(_0x0349.neonBox, _0x0363, _0x002a.clear, _0x034f, _0x035a)
-        _0x0058(_0x0349.neonBox, _0x0354)
-        for _0x0364 = 1, 8 do _0x0058(_0x0349.bg[_0x0364], _0x0355); _0x0058(_0x0349.fg[_0x0364], _0x0355) end
+    if style == 3 then
+        local rr = min(clamp(S.esp_round or 6, 2, 18), h * 0.25)
+        setRect(slot.neonSlot, x1, y1, w, h)
+        setRoundedBorder(slot.neonBox, rr, COL.clear, boxCol, thick)
+        setVis(slot.neonBox, visEnum)
+        for k = 1, 8 do setVis(slot.bg[k], colEnum); setVis(slot.fg[k], colEnum) end
         return
     end
-    _0x0058(_0x0349.neonBox, _0x0355)
+    setVis(slot.neonBox, colEnum)
 
-    if _0x0358 == 1 then
-        local _0x0365 = _0x0010((_0x034e.esp_corner_len or 25) / 100.0, 0.14, 0.42)
-        local _0x0366 = _0x0010(_0x0356 * _0x0365, 2.0, _0x0356 * 0.44)
-        local _0x0367 = _0x0010(_0x0357 * (_0x0365 * 0.85), 3.0, _0x0357 * 0.44)
-        local _0x0368 = (_0x0356 < 16.0) and 0.40 or 0.65
-        local _0x0369 = {
-            { _0x034a, _0x034b, _0x0366, _0x035a }, { _0x034a, _0x034b, _0x035a, _0x0367 },
-            { _0x034c - _0x0366, _0x034b, _0x0366, _0x035a }, { _0x034c - _0x035a, _0x034b, _0x035a, _0x0367 },
-            { _0x034a, _0x034d - _0x035a, _0x0366, _0x035a }, { _0x034a, _0x034d - _0x0367, _0x035a, _0x0367 },
-            { _0x034c - _0x0366, _0x034d - _0x035a, _0x0366, _0x035a }, { _0x034c - _0x035a, _0x034d - _0x0367, _0x035a, _0x0367 },
+    if style == 1 then
+        local frac = clamp((S.esp_corner_len or 25) / 100.0, 0.14, 0.42)
+        local lw = clamp(w * frac, 2.0, w * 0.44)
+        local lh = clamp(h * (frac * 0.85), 3.0, h * 0.44)
+        local sh = (w < 16.0) and 0.40 or 0.65
+        local rects = {
+            { x1, y1, lw, thick }, { x1, y1, thick, lh },
+            { x2 - lw, y1, lw, thick }, { x2 - thick, y1, thick, lh },
+            { x1, y2 - thick, lw, thick }, { x1, y2 - lh, thick, lh },
+            { x2 - lw, y2 - thick, lw, thick }, { x2 - thick, y2 - lh, thick, lh },
         }
-        for _0x036a = 1, 8 do
-            local _0x036b = _0x0369[_0x036a]
-            _0x005b(_0x0349.bgSlot[_0x036a], _0x036b[1] - _0x0368, _0x036b[2] - _0x0368, _0x036b[3] + _0x0368 * 2.0, _0x036b[4] + _0x0368 * 2.0)
-            _0x005b(_0x0349.fgSlot[_0x036a], _0x036b[1], _0x036b[2], _0x036b[3], _0x036b[4])
-            _0x0066(_0x0349.fg[_0x036a], _0x034f)
-            _0x0058(_0x0349.bg[_0x036a], _0x0354); _0x0058(_0x0349.fg[_0x036a], _0x0354)
+        for k = 1, 8 do
+            local r = rects[k]
+            setRect(slot.bgSlot[k], r[1] - sh, r[2] - sh, r[3] + sh * 2.0, r[4] + sh * 2.0)
+            setRect(slot.fgSlot[k], r[1], r[2], r[3], r[4])
+            setColor(slot.fg[k], boxCol)
+            setVis(slot.bg[k], visEnum); setVis(slot.fg[k], visEnum)
         end
-    elseif _0x0358 == 2 then
-        local _0x036c = (_0x0356 < 16.0) and 0.40 or 0.65
-        local _0x036d = {
-            { _0x034a, _0x034b, _0x0356, _0x035a }, { _0x034a, _0x034d - _0x035a, _0x0356, _0x035a },
-            { _0x034a, _0x034b, _0x035a, _0x0357 }, { _0x034c - _0x035a, _0x034b, _0x035a, _0x0357 },
+    elseif style == 2 then
+        local sh = (w < 16.0) and 0.40 or 0.65
+        local rects = {
+            { x1, y1, w, thick }, { x1, y2 - thick, w, thick },
+            { x1, y1, thick, h }, { x2 - thick, y1, thick, h },
         }
-        for _0x036e = 1, 4 do
-            local _0x036f = _0x036d[_0x036e]
-            _0x005b(_0x0349.bgSlot[_0x036e], _0x036f[1] - _0x036c, _0x036f[2] - _0x036c, _0x036f[3] + _0x036c * 2.0, _0x036f[4] + _0x036c * 2.0)
-            _0x005b(_0x0349.fgSlot[_0x036e], _0x036f[1], _0x036f[2], _0x036f[3], _0x036f[4])
-            _0x0066(_0x0349.fg[_0x036e], _0x034f)
-            _0x0058(_0x0349.bg[_0x036e], _0x0354); _0x0058(_0x0349.fg[_0x036e], _0x0354)
+        for k = 1, 4 do
+            local r = rects[k]
+            setRect(slot.bgSlot[k], r[1] - sh, r[2] - sh, r[3] + sh * 2.0, r[4] + sh * 2.0)
+            setRect(slot.fgSlot[k], r[1], r[2], r[3], r[4])
+            setColor(slot.fg[k], boxCol)
+            setVis(slot.bg[k], visEnum); setVis(slot.fg[k], visEnum)
         end
-        for _0x0370 = 5, 8 do _0x0058(_0x0349.bg[_0x0370], _0x0355); _0x0058(_0x0349.fg[_0x0370], _0x0355) end
+        for k = 5, 8 do setVis(slot.bg[k], colEnum); setVis(slot.fg[k], colEnum) end
     else
-        for _0x0371 = 1, 8 do _0x0058(_0x0349.bg[_0x0371], _0x0355); _0x0058(_0x0349.fg[_0x0371], _0x0355) end
+        for k = 1, 8 do setVis(slot.bg[k], colEnum); setVis(slot.fg[k], colEnum) end
     end
 end
 
 -- ========================================================================
 -- ГЛАВНЫЙ ПОКАДРОВЫЙ ТИК (1:1 проекция, масштаб под размер ESP)
 -- ========================================================================
-function _0x0001.tick(_0x0372, _0x0373, _0x0374, _0x0375, _0x0376, _0x0377, _0x0378, _0x0379, _0x037a)
-    if not _0x003a(_0x0372) or not _0x0001.isAlive() then return end
+function Core.tick(pc, wll, S, dt, now, menuOpen, isHidden, theme, realFps)
+    if not valid(pc) or not Core.isAlive() then return end
 
-    local _0x037b = _0x0378 and (_0x0374.aim_on_panic == 1) and ((_0x0374.aim_on == 1) or (_0x0374.wep_norecoil == 1) or (_0x0374.wep_nospread == 1))
-    if _0x0378 then
-        _0x02d0()
-        if not _0x037b then return end
+    local stealthAim = isHidden and (S.aim_on_panic == 1) and ((S.aim_on == 1) or (S.wep_norecoil == 1) or (S.wep_nospread == 1))
+    if isHidden then
+        hideAllVisuals()
+        if not stealthAim then return end
     end
 
-    _0x0039.phase = _0x0039.phase + _0x0375
-    if _0x000e(_0x037a) and _0x037a > 1.0 then
-        _0x0039.fpsSmooth = _0x0014(_0x0039.fpsSmooth, _0x037a, 0.14)
+    R.phase = R.phase + dt
+    if isFinite(realFps) and realFps > 1.0 then
+        R.fpsSmooth = lerp(R.fpsSmooth, realFps, 0.14)
     end
 
-    local _0x037c    = (_0x0379 and _0x0379.accent)   or _0x001c((__tsG_c("\123\137\168\219\234\26")), 1.0)
-    local _0x037d = (_0x0379 and _0x0379.bright)   or _0x0022(_0x037c, _0x002a.white, 0.35, 1.0)
-    local _0x037e    = (_0x0379 and _0x0379.occluded) or _0x0022(_0x037c, _0x002a.darkBg, 0.50, 0.92)
-    local _0x037f  = (_0x0379 and _0x0379.hudBg)    or _0x001c((__tsG_c("\101\141\165\215\230\7")), 0.84)
-    local _0x0380 = (_0x0379 and _0x0379.hudBorder) or _0x0027(_0x037c, 0.42)
+    local accCol    = (theme and theme.accent)   or hexLinear("F43F5E", 1.0)
+    local brightCol = (theme and theme.bright)   or mixLin(accCol, COL.white, 0.35, 1.0)
+    local occCol    = (theme and theme.occluded) or mixLin(accCol, COL.darkBg, 0.50, 0.92)
+    local hudBgCol  = (theme and theme.hudBg)    or hexLinear("080B12", 0.84)
+    local hudBrdCol = (theme and theme.hudBorder) or withAlpha(accCol, 0.42)
 
-    if _0x003a(_0x0373) and (_0x0376 - _0x0039.lastVpTime) >= 0.50 then
-        _0x0039.lastVpTime = _0x0376
+    if valid(wll) and (now - R.lastVpTime) >= 0.50 then
+        R.lastVpTime = now
         pcall(function()
-            local _0x0381 = _0x0373:GetViewportScale(_0x0372)
-            if _0x000e(_0x0381) and _0x0381 > 0.01 then _0x0039.vpScale = _0x0381 end
-            local _0x0382 = _0x0373:GetViewportSize(_0x0372)
-            if _0x0382 and _0x000e(_0x0382.X) and _0x000e(_0x0382.Y) and _0x0382.X > 0 and _0x0382.Y > 0 then
-                _0x0039.viewW = _0x0382.X / _0x0039.vpScale; _0x0039.viewH = _0x0382.Y / _0x0039.vpScale
+            local sc = wll:GetViewportScale(pc)
+            if isFinite(sc) and sc > 0.01 then R.vpScale = sc end
+            local sz = wll:GetViewportSize(pc)
+            if sz and isFinite(sz.X) and isFinite(sz.Y) and sz.X > 0 and sz.Y > 0 then
+                R.viewW = sz.X / R.vpScale; R.viewH = sz.Y / R.vpScale
             end
         end)
     end
-    local _0x0383, _0x0384, _0x0385 = _0x0039.viewW, _0x0039.viewH, _0x0039.vpScale
+    local viewW, viewH, vpScale = R.viewW, R.viewH, R.vpScale
 
-    if (_0x0374.fov_autoxh == 1 or _0x0374.wep_nospread == 1) and (_0x0376 - _0x0039.lastXhTime) >= 0.35 then
-        _0x0039.lastXhTime = _0x0376
-        local _0x0386, _0x0387 = _0x021f(_0x0383, _0x0384, _0x0385, _0x0376, _0x0374.wep_nospread == 1)
-        if _0x0374.fov_autoxh == 1 then _0x0039.xhAutoX, _0x0039.xhAutoY = _0x0386, _0x0387 else _0x0039.xhAutoX, _0x0039.xhAutoY = nil, nil end
-    elseif _0x0374.fov_autoxh == 0 then
-        _0x0039.xhAutoX, _0x0039.xhAutoY = nil, nil
+    if (S.fov_autoxh == 1 or S.wep_nospread == 1) and (now - R.lastXhTime) >= 0.35 then
+        R.lastXhTime = now
+        local ax, ay = readCrosshairModel(viewW, viewH, vpScale, now, S.wep_nospread == 1)
+        if S.fov_autoxh == 1 then R.xhAutoX, R.xhAutoY = ax, ay else R.xhAutoX, R.xhAutoY = nil, nil end
+    elseif S.fov_autoxh == 0 then
+        R.xhAutoX, R.xhAutoY = nil, nil
     end
 
-    if not _0x0378 and _0x0374.esp_on == 1 then
-        if (_0x0374.esp_id == 1 or _0x0374.esp_name == 1) and (_0x0376 - _0x0039.lastPoolTime) >= 1.50 then
-            _0x0039.lastPoolTime = _0x0376
-            _0x01c8(_0x0376)
-        elseif _0x0374.esp_name == 1 and (_0x0376 - _0x0039.lastNameTime) >= 1.10 then
-            _0x0039.lastNameTime = _0x0376
-            _0x01e7(_0x0376)
+    if not isHidden and S.esp_on == 1 then
+        if (S.esp_id == 1 or S.esp_name == 1) and (now - R.lastPoolTime) >= 1.50 then
+            R.lastPoolTime = now
+            refreshPlayerPoolIds(now)
+        elseif S.esp_name == 1 and (now - R.lastNameTime) >= 1.10 then
+            R.lastNameTime = now
+            refreshNamesSafe(now)
         end
     end
 
-    local _0x0388   = 3
-    local _0x0389   = 1
-    local _0x038a     = 0.5 + 0.5 * _0x0009(_0x0039.phase * 3.4)
-    local _0x038b = 0.5 + 0.5 * _0x0009(_0x0039.phase * 6.2)
+    local visEnum   = 3
+    local colEnum   = 1
+    local pulse     = 0.5 + 0.5 * sin(R.phase * 3.4)
+    local lockPulse = 0.5 + 0.5 * sin(R.phase * 6.2)
 
-    local _0x038c, _0x038d, _0x038e, _0x038f, _0x0390, _0x0391, _0x0392, _0x0393 = _0x022c(_0x0372, nil, nil, nil)
+    local camX, camY, camZ, viewYaw, viewPitch, ctrlYaw, ctrlPitch, camFov = getCameraInfo(pc, nil, nil, nil)
 
-    local _0x0394, _0x0395, _0x0396 = nil, nil, nil
-    if _0x038c and _0x038f then
-        local _0x0397 = math.rad(_0x038f)
-        local _0x0398 = math.rad(_0x0390 or 0.0)
-        local _0x0399 = _0x000a(_0x0398)
-        _0x0394, _0x0395, _0x0396 = _0x000a(_0x0397) * _0x0399, _0x0009(_0x0397) * _0x0399, _0x0009(_0x0398)
+    local camFwdX, camFwdY, camFwdZ = nil, nil, nil
+    if camX and viewYaw then
+        local yr = math.rad(viewYaw)
+        local pr = math.rad(viewPitch or 0.0)
+        local cp = cos(pr)
+        camFwdX, camFwdY, camFwdZ = cos(yr) * cp, sin(yr) * cp, sin(pr)
     end
 
-    local _0x039a = (not _0x0378 and _0x0374.esp_on == 1) or (_0x0374.aim_on == 1)
-    local _0x039b, _0x039c, _0x039d = {}, false, false
-    if _0x039a then
-        local _0x039e, _0x039f, _0x03a0
-        _0x039b, _0x039e, _0x039f, _0x03a0, _0x039c, _0x039d = _0x028e(_0x0372, _0x0374, _0x0376, _0x0375, _0x038c, _0x038d, _0x038e)
-        if not _0x038c and _0x039e then _0x038c, _0x038d, _0x038e = _0x039e, _0x039f, _0x03a0 + 65.0 end
+    local needWorld = (not isHidden and S.esp_on == 1) or (S.aim_on == 1)
+    local snaps, aimKeyDown, lmbDown = {}, false, false
+    if needWorld then
+        local lx, ly, lz
+        snaps, lx, ly, lz, aimKeyDown, lmbDown = collectFrameSnaps(pc, S, now, dt, camX, camY, camZ)
+        if not camX and lx then camX, camY, camZ = lx, ly, lz + 65.0 end
     else
-        _0x0039.activePlayers = 0
+        R.activePlayers = 0
     end
 
     -- No Recoil
-    if _0x0374.wep_norecoil == 1 and not _0x0377 then
+    if S.wep_norecoil == 1 and not menuOpen then
         pcall(function()
-            local _0x03a1 = _0x0372.PlayerCameraManager
-            if _0x003a(_0x03a1) then _0x03a1:StopAllCameraShakes(true) end
+            local pcm = pc.PlayerCameraManager
+            if valid(pcm) then pcm:StopAllCameraShakes(true) end
         end)
-        if _0x039d and _0x0390 and _0x038f then
-            if not _0x0039.recoilActive then
-                _0x0039.recoilActive = true
-                _0x0039.recoilAnchorP = _0x0390
-                _0x0039.recoilAnchorY = _0x038f
+        if lmbDown and viewPitch and viewYaw then
+            if not R.recoilActive then
+                R.recoilActive = true
+                R.recoilAnchorP = viewPitch
+                R.recoilAnchorY = viewYaw
             else
-                local _0x03a2 = _0x0018(_0x0390 - _0x0039.recoilAnchorP)
-                if _0x03a2 > 0.12 and _0x03a2 < 12.0 then
-                    local _0x03a3 = -_0x03a2 * _0x0010(_0x0375 * 18.0, 0.15, 0.65)
-                    _0x0259(_0x0372, 0.0, _0x03a3, _0x038f, _0x0390, _0x0391, _0x0392, _0x0376)
-                elseif _0x03a2 < -0.5 then
-                    _0x0039.recoilAnchorP = _0x0390
+                local climb = normAngleDeg(viewPitch - R.recoilAnchorP)
+                if climb > 0.12 and climb < 12.0 then
+                    local comp = -climb * clamp(dt * 18.0, 0.15, 0.65)
+                    steerCamera(pc, 0.0, comp, viewYaw, viewPitch, ctrlYaw, ctrlPitch, now)
+                elseif climb < -0.5 then
+                    R.recoilAnchorP = viewPitch
                 end
             end
         else
-            _0x0039.recoilActive = false
+            R.recoilActive = false
         end
     else
-        _0x0039.recoilActive = false
+        R.recoilActive = false
     end
 
-    local _0x03a4 = (_0x0374.aim_on == 1) and (not _0x0377) and ((_0x0374.aim_act == 2) or _0x039c or (_0x0374.key_aim_ue == (__tsG_c("\135\190\220\253\41\34\100\138\168\186\183\10\41\73\100\131")) and _0x0039.isAds))
+    local aimEngaged = (S.aim_on == 1) and (not menuOpen) and ((S.aim_act == 2) or aimKeyDown or (S.key_aim_ue == "RightMouseButton" and R.isAds))
 
-    local _0x03a5 = _0x0039.xhAutoX or (_0x0383 * 0.5)
-    local _0x03a6 = _0x0039.xhAutoY or (_0x0384 * 0.5)
-    local _0x03a7 = _0x03a5 + (_0x0374.fov_off_x or 0)
-    local _0x03a8 = _0x03a6 + (_0x0374.fov_off_y or 0)
+    local baseCx = R.xhAutoX or (viewW * 0.5)
+    local baseCy = R.xhAutoY or (viewH * 0.5)
+    local fcx = baseCx + (S.fov_off_x or 0)
+    local fcy = baseCy + (S.fov_off_y or 0)
 
-    local _0x03a9 = nil
-    if _0x0039.isAds or _0x039c then
-        _0x03a9 = _0x0374.fov_ads
-    elseif _0x0374.fov_hip_inf == 0 then
-        _0x03a9 = _0x0374.fov_hip
+    local activeFovR = nil
+    if R.isAds or aimKeyDown then
+        activeFovR = S.fov_ads
+    elseif S.fov_hip_inf == 0 then
+        activeFovR = S.fov_hip
     end
 
     -- Выбор цели аимбота
-    local _0x03aa, _0x03ab = nil, nil
-    if (_0x0374.aim_on == 1 or (not _0x0378 and _0x0374.esp_on == 1 and _0x0374.esp_target == 1)) and #_0x039b > 0 then
-        local _0x03ac = _0x0002
-        local _0x03ad = (_0x0374.aim_pred == 1) and ((_0x0374.aim_pred_ms or 75) / 1000.0) or 0.0
-        local _0x03ae = (_0x0374.aim_vis == 1) and (_0x0374.aim_wallshot == 0)
-        local _0x03af = _0x0374.aim_part or 1
-        for _0x03b0 = 1, #_0x039b do
-            local _0x03b1 = _0x039b[_0x03b0]
-            if not (_0x03ae and not _0x03b1.vis) then
-                local _0x03b2 = true
-                if _0x0394 then
-                    local _0x03b3 = (_0x03b1.x - _0x038c) * _0x0394 + (_0x03b1.y - _0x038d) * _0x0395 + (_0x03b1.z - _0x038e) * _0x0396
-                    if _0x03b3 <= 35.0 then _0x03b2 = false end
+    local bestSnap, bestAimScreen = nil, nil
+    if (S.aim_on == 1 or (not isHidden and S.esp_on == 1 and S.esp_target == 1)) and #snaps > 0 then
+        local bestScore = HUGE
+        local predSec = (S.aim_pred == 1) and ((S.aim_pred_ms or 75) / 1000.0) or 0.0
+        local skipHidden = (S.aim_vis == 1) and (S.aim_wallshot == 0)
+        local partIdx = S.aim_part or 1
+        for i = 1, #snaps do
+            local sp = snaps[i]
+            if not (skipHidden and not sp.vis) then
+                local inFront = true
+                if camFwdX then
+                    local dotF = (sp.x - camX) * camFwdX + (sp.y - camY) * camFwdY + (sp.z - camZ) * camFwdZ
+                    if dotF <= 35.0 then inFront = false end
                 end
-                if _0x03b2 then
-                    local _0x03b4, _0x03b5, _0x03b6 = _0x02b8(_0x03b1, _0x03af)
-                    local _0x03b7 = _0x03b4 + _0x03b1.vx * _0x03ad
-                    local _0x03b8 = _0x03b5 + _0x03b1.vy * _0x03ad
-                    local _0x03b9 = _0x03b6 + _0x03b1.vz * _0x03ad
-                    local _0x03ba, _0x03bb = _0x02c1(_0x0372, _0x0373, _0x03b7, _0x03b8, _0x03b9)
-                    if _0x03ba and _0x03bb and _0x03ba >= -20.0 and _0x03ba <= _0x0383 + 20.0 and _0x03bb >= -20.0 and _0x03bb <= _0x0384 + 20.0 then
-                        local _0x03bc = _0x000b(_0x03ba - _0x03a7, _0x03bb - _0x03a8)
-                        if _0x03a9 == nil or _0x03bc <= _0x03a9 then
-                            local _0x03bd = _0x03bc
-                            if _0x0374.aim_prio == 2 and _0x03b1.dist then _0x03bd = _0x03b1.dist
-                            elseif _0x0374.aim_prio == 3 then _0x03bd = _0x03b1.hp end
-                            if _0x03bd < _0x03ac then
-                                _0x03ac = _0x03bd
-                                _0x03aa = _0x03b1
-                                _0x03ab = { x = _0x03ba, y = _0x03bb, tx = _0x03b7, ty = _0x03b8, tz = _0x03b9 }
+                if inFront then
+                    local bx, by, bz = getTargetBonePos(sp, partIdx)
+                    local tx = bx + sp.vx * predSec
+                    local ty = by + sp.vy * predSec
+                    local tz = bz + sp.vz * predSec
+                    local sx, sy = projectPoint(pc, wll, tx, ty, tz)
+                    if sx and sy and sx >= -20.0 and sx <= viewW + 20.0 and sy >= -20.0 and sy <= viewH + 20.0 then
+                        local sd = hypot(sx - fcx, sy - fcy)
+                        if activeFovR == nil or sd <= activeFovR then
+                            local score = sd
+                            if S.aim_prio == 2 and sp.dist then score = sp.dist
+                            elseif S.aim_prio == 3 then score = sp.hp end
+                            if score < bestScore then
+                                bestScore = score
+                                bestSnap = sp
+                                bestAimScreen = { x = sx, y = sy, tx = tx, ty = ty, tz = tz }
                             end
                         end
                     end
@@ -2480,334 +2523,356 @@ function _0x0001.tick(_0x0372, _0x0373, _0x0374, _0x0375, _0x0376, _0x0377, _0x0
         end
     end
 
-    local _0x03be = _0x03aa and _0x03aa.addr or nil
-    if _0x03be ~= _0x0039.lockedAddr then
-        if _0x0039.lockedAddr ~= nil and _0x03be ~= nil and (_0x0374.aim_switch_ms or 0) > 0 then
-            _0x0039.switchWaitUntil = _0x0376 + (_0x0374.aim_switch_ms / 1000.0)
+    local newLockAddr = bestSnap and bestSnap.addr or nil
+    if newLockAddr ~= R.lockedAddr then
+        if R.lockedAddr ~= nil and newLockAddr ~= nil and (S.aim_switch_ms or 0) > 0 then
+            R.switchWaitUntil = now + (S.aim_switch_ms / 1000.0)
         end
-        _0x0039.lockedAddr = _0x03be
-        _0x0039.lockStartedAt = _0x0376
-        _0x0039.inDeadzone = false
+        R.lockedAddr = newLockAddr
+        R.lockStartedAt = now
+        R.inDeadzone = false
     end
 
-    if _0x0039.aimPrevYaw ~= nil and _0x0039.aimPrevPitch ~= nil and _0x038f and _0x0390 then
-        local _0x03bf   = _0x0018(_0x038f - _0x0039.aimPrevYaw)
-        local _0x03c0 = _0x0018(_0x0390 - _0x0039.aimPrevPitch)
-        if _0x0004(_0x0039.aimPrevSentX) > 0.04 and _0x0004(_0x03bf) > 0.015 then
-            _0x0039.aimNoMoveTicks = 0
-            local _0x03c1 = (_0x03bf / _0x0039.aimPrevSentX) >= 0 and 1.0 or -1.0
-            if _0x03c1 ~= _0x0039.aimYawSign then
-                _0x0039.aimFlipYawCnt = _0x0039.aimFlipYawCnt + 1
-                if _0x0039.aimFlipYawCnt >= 2 then _0x0039.aimYawSign = _0x03c1; _0x0039.aimFlipYawCnt = 0 end
-            else _0x0039.aimFlipYawCnt = 0 end
-            _0x0039.aimYawDegPerU = _0x0014(_0x0039.aimYawDegPerU, _0x0010(_0x0004(_0x03bf / _0x0039.aimPrevSentX), 0.08, 25.0), 0.25)
+    if R.aimPrevYaw ~= nil and R.aimPrevPitch ~= nil and viewYaw and viewPitch then
+        local dYaw   = normAngleDeg(viewYaw - R.aimPrevYaw)
+        local dPitch = normAngleDeg(viewPitch - R.aimPrevPitch)
+        if abs(R.aimPrevSentX) > 0.04 and abs(dYaw) > 0.015 then
+            R.aimNoMoveTicks = 0
+            local actualSign = (dYaw / R.aimPrevSentX) >= 0 and 1.0 or -1.0
+            if actualSign ~= R.aimYawSign then
+                R.aimFlipYawCnt = R.aimFlipYawCnt + 1
+                if R.aimFlipYawCnt >= 2 then R.aimYawSign = actualSign; R.aimFlipYawCnt = 0 end
+            else R.aimFlipYawCnt = 0 end
+            R.aimYawDegPerU = lerp(R.aimYawDegPerU, clamp(abs(dYaw / R.aimPrevSentX), 0.08, 25.0), 0.25)
         end
-        if _0x0004(_0x0039.aimPrevSentY) > 0.04 and _0x0004(_0x03c0) > 0.015 then
-            _0x0039.aimNoMoveTicks = 0
-            local _0x03c2 = (_0x03c0 / _0x0039.aimPrevSentY) >= 0 and 1.0 or -1.0
-            if _0x03c2 ~= _0x0039.aimPitchSign then
-                _0x0039.aimFlipPitchCnt = _0x0039.aimFlipPitchCnt + 1
-                if _0x0039.aimFlipPitchCnt >= 2 then _0x0039.aimPitchSign = _0x03c2; _0x0039.aimFlipPitchCnt = 0 end
-            else _0x0039.aimFlipPitchCnt = 0 end
-            _0x0039.aimPitchDegPerU = _0x0014(_0x0039.aimPitchDegPerU, _0x0010(_0x0004(_0x03c0 / _0x0039.aimPrevSentY), 0.08, 25.0), 0.25)
-            if not _0x0039.diagCalLogged then
-                _0x0039.diagCalLogged = true
-                print(string.format((__tsG_c("\144\201\232\10\32\62\110\132\162\190\210\181\22\62\98\53\152\182\225\254\23\71\86\137\154\185\175\181\25\58\92\68\170\146\157\186\227\7\91\65\85\122\163\199\27\254\255")), _0x0039.aimYawDegPerU, _0x0039.aimPitchDegPerU))
+        if abs(R.aimPrevSentY) > 0.04 and abs(dPitch) > 0.015 then
+            R.aimNoMoveTicks = 0
+            local actualSign = (dPitch / R.aimPrevSentY) >= 0 and 1.0 or -1.0
+            if actualSign ~= R.aimPitchSign then
+                R.aimFlipPitchCnt = R.aimFlipPitchCnt + 1
+                if R.aimFlipPitchCnt >= 2 then R.aimPitchSign = actualSign; R.aimFlipPitchCnt = 0 end
+            else R.aimFlipPitchCnt = 0 end
+            R.aimPitchDegPerU = lerp(R.aimPitchDegPerU, clamp(abs(dPitch / R.aimPrevSentY), 0.08, 25.0), 0.25)
+            if not R.diagCalLogged then
+                R.diagCalLogged = true
+                print(string.format("[tsukiyomi] aim calibrated: deg/u=(%.2f, %.2f)\n", R.aimYawDegPerU, R.aimPitchDegPerU))
             end
         end
-        if (_0x0004(_0x0039.aimPrevSentX) > 0.15 or _0x0004(_0x0039.aimPrevSentY) > 0.15) and _0x0004(_0x03bf) < 0.005 and _0x0004(_0x03c0) < 0.005 then
-            _0x0039.aimNoMoveTicks = _0x0039.aimNoMoveTicks + 1
-            if _0x0039.aimNoMoveTicks >= 12 and not _0x0039.aimForceDirect then _0x0039.aimForceDirect = true end
+        if (abs(R.aimPrevSentX) > 0.15 or abs(R.aimPrevSentY) > 0.15) and abs(dYaw) < 0.005 and abs(dPitch) < 0.005 then
+            R.aimNoMoveTicks = R.aimNoMoveTicks + 1
+            if R.aimNoMoveTicks >= 12 and not R.aimForceDirect then R.aimForceDirect = true end
         end
     end
 
-    if _0x03a4 and _0x03aa and _0x03ab and _0x038f and _0x0390 and _0x0376 >= _0x0039.switchWaitUntil then
-        if _0x0374.aim_mode == 2 then
-            _0x0267(_0x0372, _0x03ab.tx, _0x03ab.ty, _0x03ab.tz, _0x03aa.pedRef)
-            if _0x0374.aim_silent_flick == 1 and _0x039d then
-                local _0x03c3 = _0x03ab.x - _0x03a7
-                local _0x03c4 = _0x03ab.y - _0x03a8
-                local _0x03c5 = _0x0007(1.0, _0x0383 * 0.5)
-                local _0x03c6 = math.tan(math.rad(_0x0010(_0x0393 or 90.0, 20.0, 140.0) * 0.5))
-                local _0x03c7   = math.deg(math.atan((_0x03c3 / _0x03c5) * _0x03c6))
-                local _0x03c8 = -math.deg(math.atan((_0x03c4 / _0x03c5) * _0x03c6))
-                if _0x000b(_0x03c7, _0x03c8) > 0.04 and _0x000b(_0x03c7, _0x03c8) < 90.0 then
-                    _0x0259(_0x0372, _0x0010(_0x03c7 * 0.85, -14.0, 14.0), _0x0010(_0x03c8 * 0.85, -14.0, 14.0), _0x038f, _0x0390, _0x0391, _0x0392, _0x0376)
+    if aimEngaged and bestSnap and bestAimScreen and viewYaw and viewPitch and now >= R.switchWaitUntil then
+        if S.aim_mode == 2 then
+            applySilentTarget(pc, bestAimScreen.tx, bestAimScreen.ty, bestAimScreen.tz, bestSnap.pedRef)
+            if S.aim_silent_flick == 1 and lmbDown then
+                local dxPx = bestAimScreen.x - fcx
+                local dyPx = bestAimScreen.y - fcy
+                local halfW = max(1.0, viewW * 0.5)
+                local halfTan = math.tan(math.rad(clamp(camFov or 90.0, 20.0, 140.0) * 0.5))
+                local errYaw   = math.deg(math.atan((dxPx / halfW) * halfTan))
+                local errPitch = -math.deg(math.atan((dyPx / halfW) * halfTan))
+                if hypot(errYaw, errPitch) > 0.04 and hypot(errYaw, errPitch) < 90.0 then
+                    steerCamera(pc, clamp(errYaw * 0.85, -14.0, 14.0), clamp(errPitch * 0.85, -14.0, 14.0), viewYaw, viewPitch, ctrlYaw, ctrlPitch, now)
                 else
-                    _0x0039.aimPrevYaw = nil; _0x0039.aimPrevPitch = nil; _0x0039.aimPrevSentX = 0.0; _0x0039.aimPrevSentY = 0.0
+                    R.aimPrevYaw = nil; R.aimPrevPitch = nil; R.aimPrevSentX = 0.0; R.aimPrevSentY = 0.0; R.aimVelX = 0.0; R.aimVelY = 0.0
                 end
             else
-                _0x0039.aimPrevYaw = nil; _0x0039.aimPrevPitch = nil; _0x0039.aimPrevSentX = 0.0; _0x0039.aimPrevSentY = 0.0
+                R.aimPrevYaw = nil; R.aimPrevPitch = nil; R.aimPrevSentX = 0.0; R.aimPrevSentY = 0.0; R.aimVelX = 0.0; R.aimVelY = 0.0
             end
         else
-            local _0x03c9 = _0x03ab.x - _0x03a7
-            local _0x03ca = _0x03ab.y - _0x03a8
-            local _0x03cb = _0x000b(_0x03c9, _0x03ca)
-            local _0x03cc = _0x0374.aim_dead or 7.0
-            local _0x03cd = true
-            if _0x0039.inDeadzone then
-                if _0x03cb < _0x03cc * 1.6 then _0x03cd = false else _0x0039.inDeadzone = false end
-            elseif _0x03cc > 0 and _0x03cb < _0x03cc then
-                _0x0039.inDeadzone = true; _0x03cd = false
+            local dxPx = bestAimScreen.x - fcx
+            local dyPx = bestAimScreen.y - fcy
+            local sd = hypot(dxPx, dyPx)
+            local dz = S.aim_dead or 7.0
+            local allowMove = true
+            if R.inDeadzone then
+                if sd < dz * 1.6 then allowMove = false else R.inDeadzone = false end
+            elseif dz > 0 and sd < dz then
+                R.inDeadzone = true; allowMove = false
             end
 
-            if _0x03cd then
-                local _0x03ce = _0x0007(1.0, _0x0383 * 0.5)
-                local _0x03cf = math.tan(math.rad(_0x0010(_0x0393 or 90.0, 20.0, 140.0) * 0.5))
-                local _0x03d0   = math.deg(math.atan((_0x03c9 / _0x03ce) * _0x03cf))
-                local _0x03d1 = -math.deg(math.atan((_0x03ca / _0x03ce) * _0x03cf))
-                local _0x03d2 = _0x000b(_0x03d0, _0x03d1)
+            if allowMove then
+                local halfW = max(1.0, viewW * 0.5)
+                local halfTan = math.tan(math.rad(clamp(camFov or 90.0, 20.0, 140.0) * 0.5))
+                local errYaw   = math.deg(math.atan((dxPx / halfW) * halfTan))
+                local errPitch = -math.deg(math.atan((dyPx / halfW) * halfTan))
+                local totalErr = hypot(errYaw, errPitch)
 
-                if _0x03d2 > 0.02 and _0x03d2 < 110.0 then
-                    local _0x03d3 = _0x0007(0.5, _0x0374.aim_smooth or 4.5)
-                    local _0x03d4 = (_0x0374.aim_human == 1) and 14.0 or 26.0
-                    local _0x03d5 = (_0x03d3 <= 0.55) and 0.92 or (1.0 - math.exp(-_0x0375 * (_0x03d4 / _0x03d3)))
+                if totalErr > 0.02 and totalErr < 110.0 then
+                    local smooth = max(0.5, S.aim_smooth or 4.5)
+                    local speedScale = (S.aim_human == 1) and 14.0 or 26.0
+                    local k = (smooth <= 0.55) and 0.92 or (1.0 - math.exp(-dt * (speedScale / smooth)))
 
-                    if _0x0374.aim_human == 1 and _0x03d3 > 1.0 then
-                        local _0x03d6 = _0x0010((_0x0376 - _0x0039.lockStartedAt) / 0.16, 0.22, 1.0)
-                        local _0x03d7 = _0x0010(_0x03cb / _0x0007(24.0, _0x03cc * 3.0), 0.35, 1.0)
-                        _0x03d5 = _0x03d5 * _0x03d6 * _0x03d7
-                        _0x03d0   = _0x03d0   + _0x0009(_0x0039.phase * 4.3) * 0.14
-                        _0x03d1 = _0x03d1 + _0x000a(_0x0039.phase * 3.1) * 0.11
+                    if S.aim_human == 1 and smooth > 1.0 then
+                        local ramp = clamp((now - R.lockStartedAt) / 0.16, 0.22, 1.0)
+                        local nearSoft = clamp(sd / max(24.0, dz * 3.0), 0.35, 1.0)
+                        k = k * ramp * nearSoft
+                        errYaw   = errYaw   + sin(R.phase * 4.3) * 0.14
+                        errPitch = errPitch + cos(R.phase * 3.1) * 0.11
                     end
 
-                    local _0x03d8 = (_0x03d3 <= 1.0) and 16.0 or _0x0010(9.0 / _0x0008(_0x03d3), 0.6, 8.0)
-                    local _0x03d9   = _0x0010(_0x03d0 * _0x03d5, -_0x03d8, _0x03d8)
-                    local _0x03da = _0x0010(_0x03d1 * _0x03d5, -_0x03d8, _0x03d8)
+                    local maxStep = (smooth <= 0.6) and 180.0 or ((smooth <= 1.0) and 16.0 or clamp(9.0 / sqrt(smooth), 0.6, 8.0))
+                    local stepYaw   = clamp(errYaw * k, -maxStep, maxStep)
+                    local stepPitch = clamp(errPitch * k, -maxStep, maxStep)
 
-                    _0x0259(_0x0372, _0x03d9, _0x03da, _0x038f, _0x0390, _0x0391, _0x0392, _0x0376)
-                    if _0x0374.aim_wallshot == 1 then
-                        _0x0267(_0x0372, _0x03ab.tx, _0x03ab.ty, _0x03ab.tz, _0x03aa.pedRef)
+                    -- velocity filter on smooth modes (buttery start/stop); rage snaps instantly
+                    if smooth > 0.8 then
+                        local vf = clamp(dt * 22.0, 0.18, 0.5)
+                        R.aimVelX = R.aimVelX + (stepYaw   - R.aimVelX) * vf
+                        R.aimVelY = R.aimVelY + (stepPitch - R.aimVelY) * vf
+                        stepYaw, stepPitch = R.aimVelX, R.aimVelY
+                    else
+                        R.aimVelX, R.aimVelY = stepYaw, stepPitch
+                    end
+
+                    steerCamera(pc, stepYaw, stepPitch, viewYaw, viewPitch, ctrlYaw, ctrlPitch, now)
+                    if S.aim_wallshot == 1 then
+                        applySilentTarget(pc, bestAimScreen.tx, bestAimScreen.ty, bestAimScreen.tz, bestSnap.pedRef)
                     end
                 else
-                    _0x0039.aimPrevYaw = nil; _0x0039.aimPrevPitch = nil; _0x0039.aimPrevSentX = 0.0; _0x0039.aimPrevSentY = 0.0
+                    R.aimPrevYaw = nil; R.aimPrevPitch = nil; R.aimPrevSentX = 0.0; R.aimPrevSentY = 0.0; R.aimVelX = 0.0; R.aimVelY = 0.0
                 end
             else
-                _0x0039.aimPrevYaw = nil; _0x0039.aimPrevPitch = nil; _0x0039.aimPrevSentX = 0.0; _0x0039.aimPrevSentY = 0.0
+                R.aimPrevYaw = nil; R.aimPrevPitch = nil; R.aimPrevSentX = 0.0; R.aimPrevSentY = 0.0; R.aimVelX = 0.0; R.aimVelY = 0.0
             end
         end
     else
-        _0x0039.aimPrevYaw = nil; _0x0039.aimPrevPitch = nil; _0x0039.aimPrevSentX = 0.0; _0x0039.aimPrevSentY = 0.0
+        R.aimPrevYaw = nil; R.aimPrevPitch = nil; R.aimPrevSentX = 0.0; R.aimPrevSentY = 0.0; R.aimVelX = 0.0; R.aimVelY = 0.0
     end
 
-    if _0x0378 then return end
+    -- Hitbox expander: only the ped currently under the aim (bestSnap)
+    if S.aim_hitbox == 1 and S.aim_on == 1 and not menuOpen then
+        local sc = clamp(S.aim_hitbox_scale or 1.6, 1.0, 4.0)
+        if bestSnap and valid(bestSnap.pedRef) then
+            hb_apply(bestSnap.pedRef, bestSnap.addr, sc)
+        else
+            hb_restore()
+        end
+    elseif R.hitboxAddr ~= nil then
+        hb_restore()
+    end
+
+    if isHidden then return end
 
     -- ====================================================================
     -- ОТРИСОВКА ESP
     -- ====================================================================
-    local _0x03db = _0x0010(_0x0374.esp_font or 10.5, 8, 15)
-    local _0x03dc = _0x0010(_0x0374.esp_bar_w or 3.0, 2, 6)
-    local _0x03dd   = _0x0006(_0x0384 * 0.85, 760.0)
-    local _0x03de   = _0x0006(_0x0383 * 0.52, 420.0)
-    local _0x03df = _0x000b(_0x0383, _0x0384)
+    local fontSz = clamp(S.esp_font or 10.5, 8, 15)
+    local baseBarW = clamp(S.esp_bar_w or 3.0, 2, 6)
+    local maxH   = min(viewH * 0.85, 760.0)
+    local maxW   = min(viewW * 0.52, 420.0)
+    local maxLineLen = hypot(viewW, viewH)
 
-    local _0x03e0 = 0
-    local _0x03e1 = 0
-    local _0x03e2 = nil
-    local _0x03e3, _0x03e4 = {}, {}
-    for _0x03e5 = 1, #_0x039b do
-        if _0x039b[_0x03e5].serverId and _0x039b[_0x03e5].serverId >= 0 then _0x03e4[_0x039b[_0x03e5].serverId] = true end
+    local used = 0
+    local usedArrows = 0
+    local lockedBoxH = nil
+    local usedNpIdx, usedIds = {}, {}
+    for i = 1, #snaps do
+        if snaps[i].serverId and snaps[i].serverId >= 0 then usedIds[snaps[i].serverId] = true end
     end
 
-    if _0x0374.esp_on == 1 and #_0x039b > 0 then
-        local _0x03e6 = _0x0010(_0x0374.esp_arrow_rad or 170, 90, 340)
-        local _0x03e7, _0x03e8 = _0x0383 * 0.5, _0x0384 * 0.5
+    if S.esp_on == 1 and #snaps > 0 then
+        local arrowRad = clamp(S.esp_arrow_rad or 170, 90, 340)
+        local screenCx, screenCy = viewW * 0.5, viewH * 0.5
 
-        for _0x03e9 = 1, #_0x039b do
-            local _0x03ea = _0x039b[_0x03e9]
-            local _0x03eb = true
-            if _0x0394 then
-                local _0x03ec = (_0x03ea.x - _0x038c) * _0x0394 + (_0x03ea.y - _0x038d) * _0x0395 + (_0x03ea.z - _0x038e) * _0x0396
-                if _0x03ec <= 35.0 then _0x03eb = false end
+        for i = 1, #snaps do
+            local sp = snaps[i]
+            local inFront = true
+            if camFwdX then
+                local dotF = (sp.x - camX) * camFwdX + (sp.y - camY) * camFwdY + (sp.z - camZ) * camFwdZ
+                if dotF <= 35.0 then inFront = false end
             end
 
-            local _0x03ed = false
-            if _0x03eb then
-                local _0x03ee, _0x03ef = _0x02c1(_0x0372, _0x0373, _0x03ea.x, _0x03ea.y, _0x03ea.z + _0x03ea.halfH)
-                local _0x03f0, _0x03f1 = _0x02c1(_0x0372, _0x0373, _0x03ea.x, _0x03ea.y, _0x03ea.z - _0x03ea.halfH)
+            local onScreen = false
+            if inFront then
+                local hx, hy = projectPoint(pc, wll, sp.x, sp.y, sp.z + sp.halfH)
+                local fx, fy = projectPoint(pc, wll, sp.x, sp.y, sp.z - sp.halfH)
 
-                if _0x03ee and _0x03ef and _0x03f0 and _0x03f1 then
-                    local _0x03f2 = _0x03f1 - _0x03ef
-                    if _0x03f2 >= 6.0 and _0x03f2 <= _0x03dd then
-                        local _0x03f3 = _0x03f2 * 0.48
-                        if _0x03f3 >= 3.0 and _0x03f3 <= _0x03de then
-                            local _0x03f4 = (_0x03ee + _0x03f0) * 0.5
-                            local _0x03f5 = (_0x03ef + _0x03f1) * 0.5
-                            if _0x03f4 >= -40.0 and _0x03f4 <= _0x0383 + 40.0 and _0x03f5 >= -40.0 and _0x03f5 <= _0x0384 + 40.0 then
-                                local _0x03f6, _0x03f7 = _0x03f4 - _0x03f3 * 0.5, _0x03ef
-                                local _0x03f8, _0x03f9 = _0x03f4 + _0x03f3 * 0.5, _0x03f1
+                if hx and hy and fx and fy then
+                    local rawH = fy - hy
+                    if rawH >= 6.0 and rawH <= maxH then
+                        local rawW = rawH * 0.48
+                        if rawW >= 3.0 and rawW <= maxW then
+                            local cx = (hx + fx) * 0.5
+                            local cy = (hy + fy) * 0.5
+                            if cx >= -40.0 and cx <= viewW + 40.0 and cy >= -40.0 and cy <= viewH + 40.0 then
+                                local x1, y1 = cx - rawW * 0.5, hy
+                                local x2, y2 = cx + rawW * 0.5, fy
 
-                                _0x03ed = true
-                                local _0x03fa = (_0x0039.lockedAddr == _0x03ea.addr)
-                                if _0x03fa then _0x03e2 = _0x03f2 end
+                                onScreen = true
+                                local isLocked = (R.lockedAddr == sp.addr)
+                                if isLocked then lockedBoxH = rawH end
 
-                                if _0x03e0 < _0x002f then
-                                    _0x03e0 = _0x03e0 + 1
-                                    local _0x03fb = _0x0039.slots[_0x03e0]
-                                    _0x03fb.hidden = false
+                                if used < MAX_SLOTS then
+                                    used = used + 1
+                                    local slot = R.slots[used]
+                                    slot.hidden = false
 
-                                    local _0x03fc = (_0x0374.esp_vis ~= 1) or _0x03ea.vis
-                                    local _0x03fd = _0x03fa and _0x002a.white or (_0x03fc and _0x037d or _0x037e)
-                                    local _0x03fe = _0x03fc and _0x037c or _0x037e
+                                    local isVis = (S.esp_vis ~= 1) or sp.vis
+                                    local boxCol = isLocked and COL.white or (isVis and brightCol or occCol)
+                                    local glowCol = isVis and accCol or occCol
 
-                                    _0x0348(_0x03fb, _0x03f6, _0x03f7, _0x03f8, _0x03f9, _0x0374, _0x03fd, _0x03fe, _0x03fa, _0x038a, _0x038b, _0x0388, _0x0389)
+                                    drawBox(slot, x1, y1, x2, y2, S, boxCol, glowCol, isLocked, pulse, lockPulse, visEnum, colEnum)
 
-                                    local _0x03ff = _0x0010(_0x03f2 / 76.0, 0.46, 1.0)
-                                    local _0x0400, _0x0401 = _0x03f8 - _0x03f6, _0x03f9 - _0x03f7
-                                    local _0x0402 = _0x0010(_0x03dc * _0x0010(_0x03f2 / 52.0, 0.55, 1.0), 1.6, _0x03dc)
-                                    local _0x0403 = _0x0010(_0x03f2 * 0.06, 2.0, 4.0)
+                                    local uiScale = clamp(rawH / 76.0, 0.46, 1.0)
+                                    local bw, bh = x2 - x1, y2 - y1
+                                    local barW = clamp(baseBarW * clamp(rawH / 52.0, 0.55, 1.0), 1.6, baseBarW)
+                                    local barGap = clamp(rawH * 0.06, 2.0, 4.0)
 
-                                    local _0x0404  = _0x0010(_0x03ea.hp / 100.0, 0.0, 1.0)
-                                    local _0x0405  = _0x0010(_0x0007(_0x03ea.hp, _0x03ea.animHp) / 100.0, 0.0, 1.0)
-                                    local _0x0406 = _0x0010(_0x03ea.armour / 100.0, 0.0, 1.0)
-                                    local _0x0407   = (_0x03ea.armour > 0.5)
+                                    local hpRatio  = clamp(sp.hp / 100.0, 0.0, 1.0)
+                                    local trRatio  = clamp(max(sp.hp, sp.animHp) / 100.0, 0.0, 1.0)
+                                    local armRatio = clamp(sp.armour / 100.0, 0.0, 1.0)
+                                    local hasArm   = (sp.armour > 0.5)
 
-                                    if _0x0374.esp_bars == 1 then
-                                        local _0x0408 = (_0x0374.esp_hp_col == 2) and _0x037c or _0x002b(_0x03ea.hp, 0.96)
-                                        _0x0066(_0x03fb.hpFill, _0x0408)
-                                        if _0x0374.esp_bar_pos == 2 then
-                                            local _0x0409 = _0x03f9 + _0x0403
-                                            _0x005b(_0x03fb.hpBgSlot, _0x03f6 - 0.8, _0x0409 - 0.8, _0x0400 + 1.6, _0x0402 + 1.6)
-                                            _0x005b(_0x03fb.hpTrailSlot, _0x03f6, _0x0409, _0x0007(1.5, _0x0400 * _0x0405), _0x0402)
-                                            _0x005b(_0x03fb.hpFillSlot, _0x03f6, _0x0409, _0x0007(1.5, _0x0400 * _0x0404), _0x0402)
-                                            _0x0058(_0x03fb.hpBg, _0x0388); _0x0058(_0x03fb.hpTrail, _0x0388); _0x0058(_0x03fb.hpFill, _0x0388)
-                                            if _0x0407 then
-                                                local _0x040a = _0x0409 + _0x0402 + 2.5
-                                                _0x005b(_0x03fb.armBgSlot, _0x03f6 - 0.8, _0x040a - 0.8, _0x0400 + 1.6, _0x0402 + 1.6)
-                                                _0x005b(_0x03fb.armFillSlot, _0x03f6, _0x040a, _0x0007(1.5, _0x0400 * _0x0406), _0x0402)
-                                                _0x0058(_0x03fb.armBg, _0x0388); _0x0058(_0x03fb.armFill, _0x0388)
-                                            else _0x0058(_0x03fb.armBg, _0x0389); _0x0058(_0x03fb.armFill, _0x0389) end
+                                    if S.esp_bars == 1 then
+                                        local hCol = (S.esp_hp_col == 2) and accCol or hpLinear(sp.hp, 0.96)
+                                        setColor(slot.hpFill, hCol)
+                                        if S.esp_bar_pos == 2 then
+                                            local by = y2 + barGap
+                                            setRect(slot.hpBgSlot, x1 - 0.8, by - 0.8, bw + 1.6, barW + 1.6)
+                                            setRect(slot.hpTrailSlot, x1, by, max(1.5, bw * trRatio), barW)
+                                            setRect(slot.hpFillSlot, x1, by, max(1.5, bw * hpRatio), barW)
+                                            setVis(slot.hpBg, visEnum); setVis(slot.hpTrail, visEnum); setVis(slot.hpFill, visEnum)
+                                            if hasArm then
+                                                local ay = by + barW + 2.5
+                                                setRect(slot.armBgSlot, x1 - 0.8, ay - 0.8, bw + 1.6, barW + 1.6)
+                                                setRect(slot.armFillSlot, x1, ay, max(1.5, bw * armRatio), barW)
+                                                setVis(slot.armBg, visEnum); setVis(slot.armFill, visEnum)
+                                            else setVis(slot.armBg, colEnum); setVis(slot.armFill, colEnum) end
                                         else
-                                            local _0x040b = _0x03f6 - (_0x0402 + _0x0403)
-                                            local _0x040c, _0x040d = _0x0007(1.5, _0x0401 * _0x0404), _0x0007(1.5, _0x0401 * _0x0405)
-                                            _0x005b(_0x03fb.hpBgSlot, _0x040b - 0.8, _0x03f7 - 0.8, _0x0402 + 1.6, _0x0401 + 1.6)
-                                            _0x005b(_0x03fb.hpTrailSlot, _0x040b, _0x03f7 + (_0x0401 - _0x040d), _0x0402, _0x040d)
-                                            _0x005b(_0x03fb.hpFillSlot, _0x040b, _0x03f7 + (_0x0401 - _0x040c), _0x0402, _0x040c)
-                                            _0x0058(_0x03fb.hpBg, _0x0388); _0x0058(_0x03fb.hpTrail, _0x0388); _0x0058(_0x03fb.hpFill, _0x0388)
-                                            if _0x0407 then
-                                                local _0x040e = _0x040b - (_0x0402 + 2.5)
-                                                local _0x040f = _0x0007(1.5, _0x0401 * _0x0406)
-                                                _0x005b(_0x03fb.armBgSlot, _0x040e - 0.8, _0x03f7 - 0.8, _0x0402 + 1.6, _0x0401 + 1.6)
-                                                _0x005b(_0x03fb.armFillSlot, _0x040e, _0x03f7 + (_0x0401 - _0x040f), _0x0402, _0x040f)
-                                                _0x0058(_0x03fb.armBg, _0x0388); _0x0058(_0x03fb.armFill, _0x0388)
-                                            else _0x0058(_0x03fb.armBg, _0x0389); _0x0058(_0x03fb.armFill, _0x0389) end
+                                            local bx = x1 - (barW + barGap)
+                                            local fillH, trH = max(1.5, bh * hpRatio), max(1.5, bh * trRatio)
+                                            setRect(slot.hpBgSlot, bx - 0.8, y1 - 0.8, barW + 1.6, bh + 1.6)
+                                            setRect(slot.hpTrailSlot, bx, y1 + (bh - trH), barW, trH)
+                                            setRect(slot.hpFillSlot, bx, y1 + (bh - fillH), barW, fillH)
+                                            setVis(slot.hpBg, visEnum); setVis(slot.hpTrail, visEnum); setVis(slot.hpFill, visEnum)
+                                            if hasArm then
+                                                local ax = bx - (barW + 2.5)
+                                                local aFillH = max(1.5, bh * armRatio)
+                                                setRect(slot.armBgSlot, ax - 0.8, y1 - 0.8, barW + 1.6, bh + 1.6)
+                                                setRect(slot.armFillSlot, ax, y1 + (bh - aFillH), barW, aFillH)
+                                                setVis(slot.armBg, visEnum); setVis(slot.armFill, visEnum)
+                                            else setVis(slot.armBg, colEnum); setVis(slot.armFill, colEnum) end
                                         end
                                     else
-                                        _0x0058(_0x03fb.hpBg, _0x0389); _0x0058(_0x03fb.hpTrail, _0x0389); _0x0058(_0x03fb.hpFill, _0x0389)
-                                        _0x0058(_0x03fb.armBg, _0x0389); _0x0058(_0x03fb.armFill, _0x0389)
+                                        setVis(slot.hpBg, colEnum); setVis(slot.hpTrail, colEnum); setVis(slot.hpFill, colEnum)
+                                        setVis(slot.armBg, colEnum); setVis(slot.armFill, colEnum)
                                     end
 
-                                    if _0x03fb.lastFont ~= _0x03db then
-                                        _0x03fb.lastFont = _0x03db
+                                    if slot.lastFont ~= fontSz then
+                                        slot.lastFont = fontSz
                                         pcall(function()
-                                            _0x03fb.nameTb.Font.Size = _0x03db
-                                            _0x03fb.cleanText.Font.Size = _0x03db
-                                            _0x03fb.botLabel.Font.Size = _0x0007(8, _0x03db - 1.0)
+                                            slot.nameTb.Font.Size = fontSz
+                                            slot.cleanText.Font.Size = fontSz
+                                            slot.botLabel.Font.Size = max(8, fontSz - 1.0)
                                         end)
                                     end
 
-                                    if _0x0374.esp_name == 1 or _0x0374.esp_id == 1 then
-                                        local _0x0410 = _0x03ea.serverId
-                                        local _0x0411 = nil
-                                        if _0x0374.esp_name == 1 then
-                                            if _0x0410 >= 0 and _0x0039.nameById[_0x0410] then
-                                                _0x0411 = _0x0039.nameById[_0x0410]
-                                            elseif _0x03ea.directName then
-                                                _0x0411 = _0x03ea.directName
+                                    if S.esp_name == 1 or S.esp_id == 1 then
+                                        local showId = sp.serverId
+                                        local nm = nil
+                                        if S.esp_name == 1 then
+                                            if showId >= 0 and R.nameById[showId] then
+                                                nm = R.nameById[showId]
+                                            elseif sp.directName then
+                                                nm = sp.directName
                                             else
-                                                local _0x0412, _0x0413 = _0x01f1(_0x03f4, _0x03f7, _0x0400, _0x03ea.hp, _0x03ea.dist, _0x0383, _0x0384, _0x0385, _0x03e3, _0x03e4)
-                                                if _0x0412 then
-                                                    _0x0411 = _0x0412
-                                                    if _0x0410 < 0 and _0x0413 and _0x0413 >= 0 then _0x0410 = _0x0413 end
-                                                    if _0x0410 >= 0 then
-                                                        _0x0039.nameById[_0x0410] = _0x0412
-                                                        for _0x0414, _0x0415 in pairs(_0x0039.nameByAddr) do
-                                                            if _0x0414 ~= _0x03ea.addr and _0x0415.id == _0x0410 then _0x0039.nameByAddr[_0x0414] = nil end
+                                                local mName, mId = matchNameplateByScreen(cx, y1, bw, sp.hp, sp.dist, viewW, viewH, vpScale, usedNpIdx, usedIds)
+                                                if mName then
+                                                    nm = mName
+                                                    if showId < 0 and mId and mId >= 0 then showId = mId end
+                                                    if showId >= 0 then
+                                                        R.nameById[showId] = mName
+                                                        for a, rec in pairs(R.nameByAddr) do
+                                                            if a ~= sp.addr and rec.id == showId then R.nameByAddr[a] = nil end
                                                         end
                                                     end
-                                                    _0x0039.nameByAddr[_0x03ea.addr] = { name = _0x0412, id = _0x0410 }
+                                                    R.nameByAddr[sp.addr] = { name = mName, id = showId }
                                                 else
-                                                    local _0x0416 = _0x0039.nameByAddr[_0x03ea.addr]
-                                                    if _0x0416 and (_0x0416.id < 0 or not _0x03e4[_0x0416.id]) then
-                                                        _0x0411 = _0x0416.name
-                                                        if _0x0410 < 0 then _0x0410 = _0x0416.id end
-                                                        if _0x0416.id >= 0 then _0x03e4[_0x0416.id] = true end
+                                                    local cached = R.nameByAddr[sp.addr]
+                                                    if cached and (cached.id < 0 or not usedIds[cached.id]) then
+                                                        nm = cached.name
+                                                        if showId < 0 then showId = cached.id end
+                                                        if cached.id >= 0 then usedIds[cached.id] = true end
                                                     end
                                                 end
                                             end
                                         end
 
-                                        local _0x0417 = {}
-                                        if _0x0374.esp_name == 1 and _0x0411 and _0x0411 ~= (__tsG_c("")) then _0x0417[#_0x0417 + 1] = _0x0411 end
-                                        if _0x0374.esp_id == 1 and _0x0410 and _0x0410 >= 0 then _0x0417[#_0x0417 + 1] = string.format((__tsG_c("\144\122\217\242")), _0x0410) end
-                                        local _0x0418 = (#_0x0417 > 0) and table.concat(_0x0417, (__tsG_c("\85"))) or (__tsG_c(""))
+                                        local parts = {}
+                                        if S.esp_name == 1 and nm and nm ~= "" then parts[#parts + 1] = nm end
+                                        if S.esp_id == 1 and showId and showId >= 0 then parts[#parts + 1] = string.format("[%d]", showId) end
+                                        local nameStr = (#parts > 0) and table.concat(parts, " ") or ""
 
-                                        if _0x0418 ~= (__tsG_c("")) then
-                                            local _0x0419 = _0x03fc and _0x002a.text or _0x0022(_0x002a.text, _0x037e, 0.35, 0.90)
-                                            local _0x041a = 3.0 + 3.0 * _0x03ff
-                                            if _0x0374.esp_tag_style == 2 then
-                                                _0x0058(_0x03fb.cleanText, _0x0389)
-                                                if _0x03fb.lastName ~= _0x0418 then _0x03fb.lastName = _0x0418; pcall(function() _0x03fb.nameTb:SetText(FText(_0x0418)) end) end
-                                                _0x0072(_0x03fb.pill, 5, _0x037f, _0x0027(_0x037c, 0.35), 1.0)
-                                                _0x0066(_0x03fb.pillAccent, _0x037c)
+                                        if nameStr ~= "" then
+                                            local textCol = isVis and COL.text or mixLin(COL.text, occCol, 0.35, 0.90)
+                                            local topGap = 3.0 + 3.0 * uiScale
+                                            if S.esp_tag_style == 2 then
+                                                setVis(slot.cleanText, colEnum)
+                                                if slot.lastName ~= nameStr then slot.lastName = nameStr; pcall(function() slot.nameTb:SetText(FText(nameStr)) end) end
+                                                setRoundedBorder(slot.pill, 5, hudBgCol, withAlpha(accCol, 0.35), 1.0)
+                                                setColor(slot.pillAccent, accCol)
                                                 pcall(function()
-                                                    _0x03fb.nameTb:SetColorAndOpacity({ SpecifiedColor = _0x0419, ColorUseRule = 0 })
+                                                    slot.nameTb:SetColorAndOpacity({ SpecifiedColor = textCol, ColorUseRule = 0 })
                                                 end)
-                                                _0x0062(_0x03fb.pill, _0x03ff)
-                                                if _0x03fb.pillAligned then
-                                                    _0x005b(_0x03fb.pillSlot, _0x03f4, _0x03f7 - _0x041a, nil, nil)
+                                                setScale(slot.pill, uiScale)
+                                                if slot.pillAligned then
+                                                    setRect(slot.pillSlot, cx, y1 - topGap, nil, nil)
                                                 else
-                                                    local _0x041b = (#_0x0418 * (_0x03db * 0.56) + 18.0) * _0x03ff
-                                                    _0x005b(_0x03fb.pillSlot, _0x03f4 - _0x041b * 0.5, _0x03f7 - ((_0x03db + 10.0) * _0x03ff) - _0x041a, nil, nil)
+                                                    local estW = (#nameStr * (fontSz * 0.56) + 18.0) * uiScale
+                                                    setRect(slot.pillSlot, cx - estW * 0.5, y1 - ((fontSz + 10.0) * uiScale) - topGap, nil, nil)
                                                 end
-                                                _0x0058(_0x03fb.pill, _0x0388)
+                                                setVis(slot.pill, visEnum)
                                             else
-                                                _0x0058(_0x03fb.pill, _0x0389)
-                                                if _0x03fb.lastClean ~= _0x0418 then _0x03fb.lastClean = _0x0418; pcall(function() _0x03fb.cleanText:SetText(FText(_0x0418)) end) end
-                                                pcall(function() _0x03fb.cleanText:SetColorAndOpacity({ SpecifiedColor = _0x0419, ColorUseRule = 0 }) end)
-                                                _0x0062(_0x03fb.cleanText, _0x03ff)
-                                                if _0x03fb.cleanAligned then
-                                                    _0x005b(_0x03fb.cleanSlot, _0x03f4, _0x03f7 - _0x041a, nil, nil)
+                                                setVis(slot.pill, colEnum)
+                                                if slot.lastClean ~= nameStr then slot.lastClean = nameStr; pcall(function() slot.cleanText:SetText(FText(nameStr)) end) end
+                                                pcall(function() slot.cleanText:SetColorAndOpacity({ SpecifiedColor = textCol, ColorUseRule = 0 }) end)
+                                                setScale(slot.cleanText, uiScale)
+                                                if slot.cleanAligned then
+                                                    setRect(slot.cleanSlot, cx, y1 - topGap, nil, nil)
                                                 else
-                                                    local _0x041c = #_0x0418 * (_0x03db * 0.55) * _0x03ff
-                                                    _0x005b(_0x03fb.cleanSlot, _0x03f4 - _0x041c * 0.5, _0x03f7 - (_0x03db * _0x03ff) - _0x041a, nil, nil)
+                                                    local estW = #nameStr * (fontSz * 0.55) * uiScale
+                                                    setRect(slot.cleanSlot, cx - estW * 0.5, y1 - (fontSz * uiScale) - topGap, nil, nil)
                                                 end
-                                                _0x0058(_0x03fb.cleanText, _0x0388)
+                                                setVis(slot.cleanText, visEnum)
                                             end
                                         else
-                                            _0x0058(_0x03fb.pill, _0x0389); _0x0058(_0x03fb.cleanText, _0x0389)
+                                            setVis(slot.pill, colEnum); setVis(slot.cleanText, colEnum)
                                         end
                                     else
-                                        _0x0058(_0x03fb.pill, _0x0389); _0x0058(_0x03fb.cleanText, _0x0389)
+                                        setVis(slot.pill, colEnum); setVis(slot.cleanText, colEnum)
                                     end
 
-                                    if _0x0374.esp_info == 1 and _0x03ea.dist then
-                                        local _0x041d = string.format((__tsG_c("\90\131\165\251\34")), _0x03ea.dist)
-                                        if _0x03fb.lastBot ~= _0x041d then _0x03fb.lastBot = _0x041d; pcall(function() _0x03fb.botLabel:SetText(FText(_0x041d)) end) end
-                                        local _0x041e = _0x0010(_0x03f2 / 64.0, 0.54, 1.0)
-                                        _0x0062(_0x03fb.botLabel, _0x041e)
-                                        local _0x041f = _0x03f9 + 2.5 + ((_0x0374.esp_bars == 1 and _0x0374.esp_bar_pos == 2) and (_0x0407 and (_0x0402 * 2 + 6) or (_0x0402 + 4)) or 0.0)
-                                        if _0x03fb.botAligned then
-                                            _0x005b(_0x03fb.botSlot, _0x03f4, _0x041f, nil, nil)
+                                    if S.esp_info == 1 and sp.dist then
+                                        local bStr = string.format("%.0fm", sp.dist)
+                                        if slot.lastBot ~= bStr then slot.lastBot = bStr; pcall(function() slot.botLabel:SetText(FText(bStr)) end) end
+                                        local botScale = clamp(rawH / 64.0, 0.54, 1.0)
+                                        setScale(slot.botLabel, botScale)
+                                        local botY = y2 + 2.5 + ((S.esp_bars == 1 and S.esp_bar_pos == 2) and (hasArm and (barW * 2 + 6) or (barW + 4)) or 0.0)
+                                        if slot.botAligned then
+                                            setRect(slot.botSlot, cx, botY, nil, nil)
                                         else
-                                            _0x005b(_0x03fb.botSlot, _0x03f4 - (#_0x041d * (_0x03db * 0.28) * _0x041e), _0x041f, nil, nil)
+                                            setRect(slot.botSlot, cx - (#bStr * (fontSz * 0.28) * botScale), botY, nil, nil)
                                         end
-                                        _0x0058(_0x03fb.botLabel, _0x0388)
+                                        setVis(slot.botLabel, visEnum)
                                     else
-                                        _0x0058(_0x03fb.botLabel, _0x0389)
+                                        setVis(slot.botLabel, colEnum)
                                     end
 
-                                    if _0x0374.esp_lines == 1 then
-                                        local _0x0420, _0x0421 = _0x0383 * 0.5, _0x0384
-                                        local _0x0422, _0x0423 = _0x03f4 - _0x0420, _0x03f9 - _0x0421
-                                        local _0x0424 = _0x000b(_0x0422, _0x0423)
-                                        if _0x0424 > 4.0 and _0x0424 <= _0x03df then
-                                            _0x005b(_0x03fb.lineSlot, _0x0420 - 0.65, _0x0421, 1.3, _0x0424)
-                                            _0x0066(_0x03fb.line, _0x0027(_0x03fe, 0.34))
-                                            _0x006e(_0x03fb.line, math.deg(_0x0003(_0x0423, _0x0422)) - 90.0)
-                                            _0x0058(_0x03fb.line, _0x0388)
-                                        else _0x0058(_0x03fb.line, _0x0389) end
-                                    else _0x0058(_0x03fb.line, _0x0389) end
+                                    if S.esp_lines == 1 then
+                                        local ox, oy = viewW * 0.5, viewH
+                                        local ldx, ldy = cx - ox, y2 - oy
+                                        local len = hypot(ldx, ldy)
+                                        if len > 4.0 and len <= maxLineLen then
+                                            setRect(slot.lineSlot, ox - 0.65, oy, 1.3, len)
+                                            setColor(slot.line, withAlpha(glowCol, 0.34))
+                                            setAngle(slot.line, math.deg(atan2(ldy, ldx)) - 90.0)
+                                            setVis(slot.line, visEnum)
+                                        else setVis(slot.line, colEnum) end
+                                    else setVis(slot.line, colEnum) end
                                 end
                             end
                         end
@@ -2815,153 +2880,153 @@ function _0x0001.tick(_0x0372, _0x0373, _0x0374, _0x0375, _0x0376, _0x0377, _0x0
                 end
             end
 
-            if not _0x03ed and _0x0374.esp_arrows == 1 and _0x03e1 < _0x0030 and _0x038c and _0x038f and (not _0x03ea.dist or _0x03ea.dist <= 220.0) then
-                local _0x0425, _0x0426 = _0x03ea.x - _0x038c, _0x03ea.y - _0x038d
-                local _0x0427 = math.deg(_0x0003(_0x0426, _0x0425))
-                local _0x0428 = _0x0018(_0x0427 - _0x038f)
-                local _0x0429 = math.rad(_0x0428 - 90.0)
-                local _0x042a = _0x03e7 + _0x000a(_0x0429) * _0x03e6
-                local _0x042b = _0x03e8 + _0x0009(_0x0429) * _0x03e6
-                _0x03e1 = _0x03e1 + 1
-                local _0x042c = _0x0039.arrows[_0x03e1]
-                if _0x003a(_0x042c.img) then
-                    local _0x042d = _0x03ea.dist and _0x0010(1.0 - (_0x03ea.dist / 100.0), 0.25, 1.0) or 0.65
-                    local _0x042e = 18.0 + 6.0 * _0x042d
-                    local _0x042f = (_0x03ea.dist and _0x03ea.dist < 32.0)
-                        and _0x0022(_0x037c, _0x037d, 0.35 + 0.35 * _0x038a, 0.96)
-                        or _0x0027(_0x037c, 0.38 + 0.56 * _0x042d)
-                    _0x005b(_0x042c.slot, _0x042a - _0x042e * 0.5, _0x042b - _0x042e * 0.5, _0x042e, _0x042e)
-                    _0x006a(_0x042c.img, _0x042f)
-                    _0x006e(_0x042c.img, _0x0428)
-                    _0x0058(_0x042c.img, _0x0388)
+            if not onScreen and S.esp_arrows == 1 and usedArrows < MAX_ARROWS and camX and viewYaw and (not sp.dist or sp.dist <= 220.0) then
+                local dxW, dyW = sp.x - camX, sp.y - camY
+                local worldAng = math.deg(atan2(dyW, dxW))
+                local relDeg = normAngleDeg(worldAng - viewYaw)
+                local radA = math.rad(relDeg - 90.0)
+                local ax = screenCx + cos(radA) * arrowRad
+                local ay = screenCy + sin(radA) * arrowRad
+                usedArrows = usedArrows + 1
+                local ar = R.arrows[usedArrows]
+                if valid(ar.img) then
+                    local closeT = sp.dist and clamp(1.0 - (sp.dist / 100.0), 0.25, 1.0) or 0.65
+                    local sz = 18.0 + 6.0 * closeT
+                    local aCol = (sp.dist and sp.dist < 32.0)
+                        and mixLin(accCol, brightCol, 0.35 + 0.35 * pulse, 0.96)
+                        or withAlpha(accCol, 0.38 + 0.56 * closeT)
+                    setRect(ar.slot, ax - sz * 0.5, ay - sz * 0.5, sz, sz)
+                    setImgColor(ar.img, aCol)
+                    setAngle(ar.img, relDeg)
+                    setVis(ar.img, visEnum)
                 end
             end
         end
     end
 
-    for _0x0430 = _0x03e0 + 1, _0x002f do _0x02cd(_0x0039.slots[_0x0430]) end
-    for _0x0431 = _0x03e1 + 1, _0x0030 do _0x0058(_0x0039.arrows[_0x0431].img, _0x0389) end
+    for i = used + 1, MAX_SLOTS do hideSlot(R.slots[i]) end
+    for i = usedArrows + 1, MAX_ARROWS do setVis(R.arrows[i].img, colEnum) end
 
     -- Анимированный маркер цели (размер строго под размер ESP-бокса цели)
-    local _0x0432 = (_0x03ab ~= nil)
-    _0x0039.fovLockT = _0x0014(_0x0039.fovLockT, _0x0432 and 1.0 or 0.0, _0x0010(_0x0375 * 12.0, 0.0, 1.0))
+    local hasLock = (bestAimScreen ~= nil)
+    R.fovLockT = lerp(R.fovLockT, hasLock and 1.0 or 0.0, clamp(dt * 12.0, 0.0, 1.0))
 
-    if _0x0374.esp_on == 1 and _0x0374.esp_target == 1 and _0x03ab then
-        local _0x0433 = _0x0010((_0x0376 - _0x0039.lockStartedAt) / 0.22, 0.0, 1.0)
-        local _0x0434 = _0x0433 * _0x0433 * (3.0 - 2.0 * _0x0433)
-        local _0x0435 = _0x03e2 or 42.0
-        local _0x0436 = _0x0010(_0x0435 / 76.0, 0.38, 1.0)
+    if S.esp_on == 1 and S.esp_target == 1 and bestAimScreen then
+        local sinceLock = clamp((now - R.lockStartedAt) / 0.22, 0.0, 1.0)
+        local lt = sinceLock * sinceLock * (3.0 - 2.0 * sinceLock)
+        local refH = lockedBoxH or 42.0
+        local targetScale = clamp(refH / 76.0, 0.38, 1.0)
 
-        if _0x0039.hasRetOuter and _0x003a(_0x0039.retOuter) then
-            local _0x0437 = ((36.0 - 12.0 * _0x0434) + (2.0 * _0x038b)) * _0x0436
-            _0x0437 = _0x0010(_0x0437, 10.0, 38.0)
-            _0x005b(_0x0039.retOuterSlot, _0x03ab.x - _0x0437 * 0.5, _0x03ab.y - _0x0437 * 0.5, _0x0437, _0x0437)
-            _0x006a(_0x0039.retOuter, _0x0027(_0x037c, 0.72 + 0.26 * _0x0434))
-            _0x006e(_0x0039.retOuter, (_0x0039.phase * 115.0) % 360.0)
-            _0x0058(_0x0039.retOuter, _0x0388)
+        if R.hasRetOuter and valid(R.retOuter) then
+            local outerSz = ((36.0 - 12.0 * lt) + (2.0 * lockPulse)) * targetScale
+            outerSz = clamp(outerSz, 10.0, 38.0)
+            setRect(R.retOuterSlot, bestAimScreen.x - outerSz * 0.5, bestAimScreen.y - outerSz * 0.5, outerSz, outerSz)
+            setImgColor(R.retOuter, withAlpha(accCol, 0.72 + 0.26 * lt))
+            setAngle(R.retOuter, (R.phase * 115.0) % 360.0)
+            setVis(R.retOuter, visEnum)
         end
 
-        if _0x0039.hasRetInner and _0x003a(_0x0039.retInner) then
-            local _0x0438 = _0x0010((15.0 - 2.0 * _0x0434) * _0x0436, 5.5, 16.0)
-            _0x005b(_0x0039.retInnerSlot, _0x03ab.x - _0x0438 * 0.5, _0x03ab.y - _0x0438 * 0.5, _0x0438, _0x0438)
-            _0x006a(_0x0039.retInner, _0x0027(_0x037d, 0.80 + 0.20 * _0x038b))
-            _0x006e(_0x0039.retInner, (-_0x0039.phase * 60.0) % 360.0)
-            _0x0058(_0x0039.retInner, _0x0388)
+        if R.hasRetInner and valid(R.retInner) then
+            local innerSz = clamp((15.0 - 2.0 * lt) * targetScale, 5.5, 16.0)
+            setRect(R.retInnerSlot, bestAimScreen.x - innerSz * 0.5, bestAimScreen.y - innerSz * 0.5, innerSz, innerSz)
+            setImgColor(R.retInner, withAlpha(brightCol, 0.80 + 0.20 * lockPulse))
+            setAngle(R.retInner, (-R.phase * 60.0) % 360.0)
+            setVis(R.retInner, visEnum)
         end
 
-        if _0x0374.aim_target_line == 1 then
-            local _0x0439, _0x043a = _0x03ab.x - _0x03a7, _0x03ab.y - _0x03a8
-            local _0x043b = _0x000b(_0x0439, _0x043a)
-            if _0x043b > 8.0 and _0x043b <= _0x03df then
-                _0x005b(_0x0039.retLineSlot, _0x03a7 - 0.65, _0x03a8, 1.3, _0x043b)
-                _0x0066(_0x0039.retLine, _0x0027(_0x037c, 0.52))
-                _0x006e(_0x0039.retLine, math.deg(_0x0003(_0x043a, _0x0439)) - 90.0)
-                _0x0058(_0x0039.retLine, _0x0388)
-            else _0x0058(_0x0039.retLine, _0x0389) end
-        else _0x0058(_0x0039.retLine, _0x0389) end
+        if S.aim_target_line == 1 then
+            local ldx, ldy = bestAimScreen.x - fcx, bestAimScreen.y - fcy
+            local len = hypot(ldx, ldy)
+            if len > 8.0 and len <= maxLineLen then
+                setRect(R.retLineSlot, fcx - 0.65, fcy, 1.3, len)
+                setColor(R.retLine, withAlpha(accCol, 0.52))
+                setAngle(R.retLine, math.deg(atan2(ldy, ldx)) - 90.0)
+                setVis(R.retLine, visEnum)
+            else setVis(R.retLine, colEnum) end
+        else setVis(R.retLine, colEnum) end
     else
-        _0x0058(_0x0039.retOuter, _0x0389); _0x0058(_0x0039.retInner, _0x0389); _0x0058(_0x0039.retLine, _0x0389)
+        setVis(R.retOuter, colEnum); setVis(R.retInner, colEnum); setVis(R.retLine, colEnum)
     end
 
     -- Чистый круг FOV
-    if _0x0374.fov_draw == 1 and _0x03a9 and _0x03a9 > 5.0 then
-        if _0x0039.fovAnimR <= 1.0 then _0x0039.fovAnimR = _0x03a9 end
-        _0x0039.fovAnimR = _0x0014(_0x0039.fovAnimR, _0x03a9, _0x0010(_0x0375 * 16.0, 0.0, 1.0))
+    if S.fov_draw == 1 and activeFovR and activeFovR > 5.0 then
+        if R.fovAnimR <= 1.0 then R.fovAnimR = activeFovR end
+        R.fovAnimR = lerp(R.fovAnimR, activeFovR, clamp(dt * 16.0, 0.0, 1.0))
 
-        local _0x043c   = _0x0007(8.0, _0x0039.fovAnimR)
-        local _0x043d = _0x0010(_0x0374.fov_thick or 1.5, 1.0, 3.5)
-        local _0x043e = _0x0010((_0x0374.fov_alpha or 65) / 100.0, 0.08, 1.0)
-        local _0x043f  = (_0x0039.fovLockT > 0.01) and _0x0022(_0x037c, _0x037d, 0.45 * _0x0039.fovLockT, _0x043e) or _0x0027(_0x037c, _0x043e)
+        local rad   = max(8.0, R.fovAnimR)
+        local thick = clamp(S.fov_thick or 1.5, 1.0, 3.5)
+        local alpha = clamp((S.fov_alpha or 65) / 100.0, 0.08, 1.0)
+        local fCol  = (R.fovLockT > 0.01) and mixLin(accCol, brightCol, 0.45 * R.fovLockT, alpha) or withAlpha(accCol, alpha)
 
-        _0x005b(_0x0039.fovOuterSlot, _0x03a7 - _0x043c, _0x03a8 - _0x043c, _0x043c * 2.0, _0x043c * 2.0)
-        _0x0072(_0x0039.fovOuter, _0x043c, _0x002a.clear, _0x043f, _0x043d)
-        _0x0058(_0x0039.fovOuter, _0x0388)
+        setRect(R.fovOuterSlot, fcx - rad, fcy - rad, rad * 2.0, rad * 2.0)
+        setRoundedBorder(R.fovOuter, rad, COL.clear, fCol, thick)
+        setVis(R.fovOuter, visEnum)
 
-        if _0x0374.aim_on == 1 and (_0x0374.aim_dead or 0) >= 4 then
-            local _0x0440 = _0x0010(_0x0374.aim_dead, 4, _0x043c * 0.45)
-            _0x005b(_0x0039.fovInnerSlot, _0x03a7 - _0x0440, _0x03a8 - _0x0440, _0x0440 * 2.0, _0x0440 * 2.0)
-            _0x0072(_0x0039.fovInner, _0x0440, _0x002a.clear, _0x0027(_0x037c, _0x043e * 0.35), 1.0)
-            _0x0058(_0x0039.fovInner, _0x0388)
+        if S.aim_on == 1 and (S.aim_dead or 0) >= 4 then
+            local dr = clamp(S.aim_dead, 4, rad * 0.45)
+            setRect(R.fovInnerSlot, fcx - dr, fcy - dr, dr * 2.0, dr * 2.0)
+            setRoundedBorder(R.fovInner, dr, COL.clear, withAlpha(accCol, alpha * 0.35), 1.0)
+            setVis(R.fovInner, visEnum)
         else
-            _0x0058(_0x0039.fovInner, _0x0389)
+            setVis(R.fovInner, colEnum)
         end
     else
-        _0x0058(_0x0039.fovOuter, _0x0389); _0x0058(_0x0039.fovInner, _0x0389)
+        setVis(R.fovOuter, colEnum); setVis(R.fovInner, colEnum)
     end
 
     -- Тематическая HUD-панель
-    if _0x0374.watermark == 1 then
-        if (_0x0376 - _0x0039.lastWmTime) >= 0.35 or _0x0039.lastWmStr == (__tsG_c("")) then
-            _0x0039.lastWmTime = _0x0376
-            local _0x0441 = {
-                (__tsG_c("\169\200\234\0\30\78\100\130\158")),
-                string.format((__tsG_c("\90\185\149\251\37\72")), _0x0005(_0x0039.fpsSmooth + 0.5)),
+    if S.watermark == 1 then
+        if (now - R.lastWmTime) >= 0.35 or R.lastWmStr == "" then
+            R.lastWmTime = now
+            local parts = {
+                "tsukiyomi",
+                string.format("%d fps", floor(R.fpsSmooth + 0.5)),
             }
-            if _0x0374.esp_on == 1 then _0x0441[#_0x0441 + 1] = (__tsG_c("\154\200\229")) end
-            if _0x0374.aim_on == 1 then _0x0441[#_0x0441 + 1] = (_0x0374.aim_mode == 2) and (__tsG_c("\168\190\225\250\35\73")) or (__tsG_c("\150\190\226")) end
-            if _0x0374.wep_norecoil == 1 then _0x0441[#_0x0441 + 1] = (__tsG_c("\163\199")) end
-            if _0x0374.wep_nospread == 1 then _0x0441[#_0x0441 + 1] = (__tsG_c("\163\200")) end
-            if _0x0374.aim_wallshot == 1 then _0x0441[#_0x0441 + 1] = (__tsG_c("\172\182\225\1")) end
-            local _0x0442 = table.concat(_0x0441, (__tsG_c("\85\117\55\76\213\245")))
-            if _0x0442 ~= _0x0039.lastWmStr then
-                _0x0039.lastWmStr = _0x0442
-                pcall(function() _0x0039.wmText:SetText(FText(_0x0442)) end)
+            if S.esp_on == 1 then parts[#parts + 1] = "esp" end
+            if S.aim_on == 1 then parts[#parts + 1] = (S.aim_mode == 2) and "silent" or "aim" end
+            if S.wep_norecoil == 1 then parts[#parts + 1] = "nr" end
+            if S.wep_nospread == 1 then parts[#parts + 1] = "ns" end
+            if S.aim_wallshot == 1 then parts[#parts + 1] = "wall" end
+            local wmStr = table.concat(parts, "  ·  ")
+            if wmStr ~= R.lastWmStr then
+                R.lastWmStr = wmStr
+                pcall(function() R.wmText:SetText(FText(wmStr)) end)
             end
         end
-        _0x0072(_0x0039.wmRoot, 8, _0x037f, _0x0380, 1.1)
-        _0x0066(_0x0039.wmDot, _0x037c)
-        if _0x0039.lastWmPos ~= _0x0374.wm_pos then
-            _0x0039.lastWmPos = _0x0374.wm_pos
-            local _0x0443 = _0x0007(210, #_0x0039.lastWmStr * 6.8 + 36)
-            local _0x0444 = (_0x0374.wm_pos == 2) and _0x0007(16, _0x0383 - _0x0443 - 14) or 14
-            _0x005b(_0x0039.wmSlot, _0x0444, 14, nil, nil)
+        setRoundedBorder(R.wmRoot, 8, hudBgCol, hudBrdCol, 1.1)
+        setColor(R.wmDot, accCol)
+        if R.lastWmPos ~= S.wm_pos then
+            R.lastWmPos = S.wm_pos
+            local estW = max(210, #R.lastWmStr * 6.8 + 36)
+            local wx = (S.wm_pos == 2) and max(16, viewW - estW - 14) or 14
+            setRect(R.wmSlot, wx, 14, nil, nil)
         end
-        _0x0058(_0x0039.wmRoot, _0x0388)
+        setVis(R.wmRoot, visEnum)
     else
-        _0x0058(_0x0039.wmRoot, _0x0389)
+        setVis(R.wmRoot, colEnum)
     end
 
     -- HUD-тост
-    local _0x0445 = (_0x0376 < _0x0039.toastEnd) and 1.0 or 0.0
-    if _0x0039.toastAlpha > 0.01 or _0x0445 > 0.01 then
-        _0x0039.toastAlpha = _0x0014(_0x0039.toastAlpha, _0x0445, _0x0010(_0x0375 * 12.0, 0.0, 1.0))
-        if _0x0039.toastAlpha <= 0.015 then
-            _0x0039.toastAlpha = 0.0; _0x0058(_0x0039.toastRoot, _0x0389)
+    local targetA = (now < R.toastEnd) and 1.0 or 0.0
+    if R.toastAlpha > 0.01 or targetA > 0.01 then
+        R.toastAlpha = lerp(R.toastAlpha, targetA, clamp(dt * 12.0, 0.0, 1.0))
+        if R.toastAlpha <= 0.015 then
+            R.toastAlpha = 0.0; setVis(R.toastRoot, colEnum)
         else
-            local _0x0446 = #_0x0039.toastStr * 6.5 + 44.0
-            _0x005b(_0x0039.toastSlot, _0x0383 - _0x0446 - 20.0, _0x0384 - 54.0 + (1.0 - _0x0039.toastAlpha) * 10.0, nil, nil)
-            _0x0072(_0x0039.toastRoot, 8, _0x037f, _0x0380, 1.0)
-            _0x0066(_0x0039.toastDot, _0x0039.toastCol or _0x037c)
-            pcall(function() _0x0039.toastRoot:SetRenderOpacity(_0x0039.toastAlpha) end)
-            _0x0058(_0x0039.toastRoot, _0x0388)
+            local estW = #R.toastStr * 6.5 + 44.0
+            setRect(R.toastSlot, viewW - estW - 20.0, viewH - 54.0 + (1.0 - R.toastAlpha) * 10.0, nil, nil)
+            setRoundedBorder(R.toastRoot, 8, hudBgCol, hudBrdCol, 1.0)
+            setColor(R.toastDot, R.toastCol or accCol)
+            pcall(function() R.toastRoot:SetRenderOpacity(R.toastAlpha) end)
+            setVis(R.toastRoot, visEnum)
         end
     else
-        _0x0058(_0x0039.toastRoot, _0x0389)
+        setVis(R.toastRoot, colEnum)
     end
 end
 
-function _0x0001.getStats()
-    return _0x0039.activePlayers, _0x0005(_0x0039.fpsSmooth + 0.5), _0x0039.lockedAddr ~= nil
+function Core.getStats()
+    return R.activePlayers, floor(R.fpsSmooth + 0.5), R.lockedAddr ~= nil
 end
 
-return _0x0001
+return Core

@@ -1,220 +1,219 @@
-__tsG_m=(function() local c=setmetatable({},{__mode="v"}) local b,h,cc,t=string.byte,string.char,table.concat,0 return function(s) local r=c[s] if r then return r end local o={} for i=1,#s do o[i]=h((b(s,i)-((147+i*88)%256))%256) end r=cc(o) c[s]=r return r end end)()
 -- tsukiyomi · Hassle Online · @CUMBOL_BLACTI
 
-local _0x0001 = (__tsG_m("\70\183\14\104\182\12\116\194\24\108\184\211"))
+local MOD = "[tsukiyomi] "
 
-local _0x0002 = (function()
-    local _0x0003 = debug.getinfo(1, (__tsG_m("\62"))).source or (__tsG_m(""))
-    local _0x0004 = _0x0003:match((__tsG_m("\73\131\195\33\117\254\87\130\8\44\200\20\116\209\224\65\215\56\124\151")))
-    if _0x0004 then
-        local _0x0005, _0x0006 = loadfile(_0x0004 .. (__tsG_m("\78\171\0\84\191\2\94\194\29\104\137\31\128\196")))
-        if _0x0005 then return _0x0005() end
-        print(_0x0001 .. (__tsG_m("\78\171\0\84\191\2\94\194\29\104\137\31\128\196\219\127\218\36\127\147\48\149\237\66\157\189\251")) .. tostring(_0x0006) .. (__tsG_m("\245")))
+local CheatCore = (function()
+    local s = debug.getinfo(1, "S").source or ""
+    local dir = s:match("^@(.*[\\/])main%.lua$")
+    if dir then
+        local chunk, err = loadfile(dir .. "cheat_core.lua")
+        if chunk then return chunk() end
+        print(MOD .. "cheat_core.lua load error: " .. tostring(err) .. "\n")
     end
-    return require((__tsG_m("\78\171\0\84\191\2\94\194\29\104")))
+    return require("cheat_core")
 end)()
 
-local _0x0007 = false
+local hideAll = false
 
 ------------------------------------------------------------------------
 -- Базовые утилиты
 ------------------------------------------------------------------------
-local function _0x0008(_0x0009) print(_0x0001 .. _0x0009 .. (__tsG_m("\245"))) end
+local function log(msg) print(MOD .. msg .. "\n") end
 
-local function _0x000a(_0x000b)
-    if _0x000b == nil then return false end
-    local _0x000c, _0x000d = pcall(function() return _0x000b:IsValid() end)
-    return _0x000c and _0x000d == true
+local function valid(o)
+    if o == nil then return false end
+    local ok, r = pcall(function() return o:IsValid() end)
+    return ok and r == true
 end
 
-local function _0x000e(_0x000f)
+local function gameThread(fn)
     ExecuteInGameThread(function()
-        local _0x0010, _0x0011 = pcall(_0x000f)
-        if not _0x0010 then _0x0008((__tsG_m("\80\181\13\98\189\221\27")) .. tostring(_0x0011)) end
+        local ok, err = pcall(fn)
+        if not ok then log("error: " .. tostring(err)) end
     end)
 end
 
-local function _0x0012(_0x0013, _0x0014, _0x0015) return math.max(_0x0014, math.min(_0x0015, _0x0013)) end
-local function _0x0016(_0x0017, _0x0018, _0x0019) return _0x0017 + (_0x0018 - _0x0017) * _0x0019 end
-local function _0x001a(_0x001b, _0x001c) return 1 - math.exp(-_0x001b * _0x001c) end
+local function clamp(v, a, b) return math.max(a, math.min(b, v)) end
+local function lerp(a, b, t) return a + (b - a) * t end
+local function expAlpha(speed, dt) return 1 - math.exp(-speed * dt) end
 
-local function _0x001d(_0x001e)
-    _0x001e = _0x0012(_0x001e, 0, 1)
-    local _0x001f = 1 - _0x001e
-    return 1 - _0x001f * _0x001f * _0x001f
+local function easeOutCubic(t)
+    t = clamp(t, 0, 1)
+    local u = 1 - t
+    return 1 - u * u * u
 end
 
-local function _0x0020()
-    if os and type(os.clock) == (__tsG_m("\81\184\9\86\191\12\106\193")) then return os.clock() end
+local function clockNow()
+    if os and type(os.clock) == "function" then return os.clock() end
     return nil
 end
 
-local _0x0021 = {}
-local function _0x0022(_0x0023)
-    local _0x0024 = _0x0021[_0x0023]
-    if _0x000a(_0x0024) then return _0x0024 end
-    _0x0024 = StaticFindObject(_0x0023)
-    if _0x000a(_0x0024) then _0x0021[_0x0023] = _0x0024; return _0x0024 end
+local cdoCache = {}
+local function cdo(path)
+    local o = cdoCache[path]
+    if valid(o) then return o end
+    o = StaticFindObject(path)
+    if valid(o) then cdoCache[path] = o; return o end
     return nil
 end
 
-local _0x0025
-local function _0x0026()
-    if not _0x000a(_0x0025) then _0x0025 = FindFirstOf((__tsG_m("\50\164\8\88\155\15\92\204\16\117\158\34\121\215\45\130\215\47\128\229"))) end
-    return _0x000a(_0x0025) and _0x0025 or nil
+local cachedPC
+local function playerController()
+    if not valid(cachedPC) then cachedPC = FindFirstOf("GamePlayerController") end
+    return valid(cachedPC) and cachedPC or nil
 end
 
-local function _0x0027(_0x0028, _0x0029, _0x002a, _0x002b)
-    return { Left = _0x0028 or 0, top = _0x0029 or 0, Right = _0x002a or 0, bottom = _0x002b or 0 }
+local function margin(l, t, r, b)
+    return { Left = l or 0, top = t or 0, Right = r or 0, bottom = b or 0 }
 end
 
-local function _0x002c(_0x002d, _0x002e, _0x002f, _0x0030, _0x0031)
-    _0x002d.Left = _0x002e or 0
-    _0x002d.Right = _0x0030 or 0
-    pcall(function() _0x002d.top = _0x002f or 0; _0x002d.bottom = _0x0031 or 0 end)
-    pcall(function() _0x002d.Top = _0x002f or 0; _0x002d.Bottom = _0x0031 or 0 end)
+local function setMarginStruct(m, l, t, r, b)
+    m.Left = l or 0
+    m.Right = r or 0
+    pcall(function() m.top = t or 0; m.bottom = b or 0 end)
+    pcall(function() m.Top = t or 0; m.Bottom = b or 0 end)
 end
 
 ------------------------------------------------------------------------
 -- Цвета (sRGB -> Linear для UMG)
 ------------------------------------------------------------------------
-local function _0x0032(_0x0033)
-    _0x0033 = _0x0033 / 255
-    if _0x0033 <= 0.04045 then return _0x0033 / 12.92 end
-    return ((_0x0033 + 0.055) / 1.055) ^ 2.4
+local function toLinear(c)
+    c = c / 255
+    if c <= 0.04045 then return c / 12.92 end
+    return ((c + 0.055) / 1.055) ^ 2.4
 end
 
-local function _0x0034(_0x0035, _0x0036)
+local function rgb(hex, a)
     return {
-        R = _0x0032(tonumber(_0x0035:sub(1, 2), 16)),
-        G = _0x0032(tonumber(_0x0035:sub(3, 4), 16)),
-        B = _0x0032(tonumber(_0x0035:sub(5, 6), 16)),
-        A = _0x0036 == nil and 1.0 or _0x0036,
+        R = toLinear(tonumber(hex:sub(1, 2), 16)),
+        G = toLinear(tonumber(hex:sub(3, 4), 16)),
+        B = toLinear(tonumber(hex:sub(5, 6), 16)),
+        A = a == nil and 1.0 or a,
     }
 end
 
-local function _0x0037(_0x0038, _0x0039, _0x003a, _0x003b)
-    _0x003a = _0x0012(_0x003a, 0, 1)
+local function mixColor(c1, c2, t, a)
+    t = clamp(t, 0, 1)
     return {
-        R = _0x0038.R + (_0x0039.R - _0x0038.R) * _0x003a,
-        G = _0x0038.G + (_0x0039.G - _0x0038.G) * _0x003a,
-        B = _0x0038.B + (_0x0039.B - _0x0038.B) * _0x003a,
-        A = _0x003b ~= nil and _0x003b or (_0x0038.A + (_0x0039.A - _0x0038.A) * _0x003a),
+        R = c1.R + (c2.R - c1.R) * t,
+        G = c1.G + (c2.G - c1.G) * t,
+        B = c1.B + (c2.B - c1.B) * t,
+        A = a ~= nil and a or (c1.A + (c2.A - c1.A) * t),
     }
 end
 
-local function _0x003c(_0x003d, _0x003e)
-    return { R = _0x003d.R, G = _0x003d.G, B = _0x003d.B, A = _0x003e }
+local function withAlpha(c, a)
+    return { R = c.R, G = c.G, B = c.B, A = a }
 end
 
-local _0x003f = {
-    window  = (__tsG_m("\27\134\204\35\124\219")),
-    side    = (__tsG_m("\27\123\203\53\124\213")),
-    card    = (__tsG_m("\49\137\225\57\145\233")),
-    recess  = (__tsG_m("\27\120\203\42\123\230")),
-    text    = (__tsG_m("\49\123\225\52\145\233")),
-    text2   = (__tsG_m("\47\115\223\43\144\228")),
-    muted   = (__tsG_m("\36\119\220\35\141\219")),
-    white   = (__tsG_m("\49\137\225\57\145\233")),
-    black   = (__tsG_m("\27\115\203\35\123\211")),
-    danger  = (__tsG_m("\49\119\206\57\128\232")),
-    ok      = (__tsG_m("\30\119\223\38\132\220")),
+local C = {
+    window  = "0C1018",
+    side    = "080B12",
+    card    = "FFFFFF",
+    recess  = "05070C",
+    text    = "F8FAFF",
+    text2   = "D0D8EA",
+    muted   = "94A0B8",
+    white   = "FFFFFF",
+    black   = "000000",
+    danger  = "F43F5E",
+    ok      = "34D399",
 }
 
-local _0x0040 = {
-    { key = (__tsG_m("\98\183\204")), win = (__tsG_m("\27\132\203\55\124\215")), side = (__tsG_m("\27\122\203\44\123\233")) },
-    { key = (__tsG_m("\98\183\205")), win = (__tsG_m("\28\118\204\42\125\211")), side = (__tsG_m("\27\135\204\35\124\219")) },
-    { key = (__tsG_m("\98\183\206")), win = (__tsG_m("\27\122\203\53\124\219")), side = (__tsG_m("\27\120\203\43\124\213")) },
-    { key = (__tsG_m("\98\183\207")), win = (__tsG_m("\28\121\203\52\124\211")), side = (__tsG_m("\28\115\203\42\123\230")) },
+local WINDOW_TONES = {
+    { key = "wt1", win = "0A0D14", side = "07090F" },
+    { key = "wt2", win = "131720", side = "0D1018" },
+    { key = "wt3", win = "070B18", side = "050812" },
+    { key = "wt4", win = "160A10", side = "10070C" },
 }
 
-local _0x0041 = {
-    { key = (__tsG_m("\76\116")), hex = (__tsG_m("\48\116\204\55\127\219")), activeHex = (__tsG_m("\49\119\206\57\128\232")), pillAlpha = 0.24 },
-    { key = (__tsG_m("\76\117")), hex = (__tsG_m("\47\134\224\53\145\233")), activeHex = (__tsG_m("\33\115\220\40\145\228")), pillAlpha = 0.16 },
-    { key = (__tsG_m("\76\118")), hex = (__tsG_m("\35\133\208\54\145\217")), activeHex = (__tsG_m("\35\133\208\54\145\217")), pillAlpha = 0.22 },
-    { key = (__tsG_m("\76\119")), hex = (__tsG_m("\30\133\211\37\145\217")), activeHex = (__tsG_m("\30\133\211\37\145\217")), pillAlpha = 0.22 },
-    { key = (__tsG_m("\76\120")), hex = (__tsG_m("\28\115\221\44\131\212")), activeHex = (__tsG_m("\28\115\221\44\131\212")), pillAlpha = 0.22 },
-    { key = (__tsG_m("\76\121")), hex = (__tsG_m("\49\120\212\56\123\229")), activeHex = (__tsG_m("\49\120\212\56\123\229")), pillAlpha = 0.22 },
-    { key = (__tsG_m("\76\122")), hex = (__tsG_m("\27\121\221\41\143\215")), activeHex = (__tsG_m("\29\117\223\38\144\232")), pillAlpha = 0.22 },
-    { key = (__tsG_m("\76\123")), hex = (__tsG_m("\48\134\207\43\132\220")), activeHex = (__tsG_m("\48\134\207\43\132\220")), pillAlpha = 0.22 },
+local THEMES = {
+    { key = "a1", hex = "E11D48", activeHex = "F43F5E", pillAlpha = 0.24 },
+    { key = "a2", hex = "DCEBFF", activeHex = "60A5FA", pillAlpha = 0.16 },
+    { key = "a3", hex = "8B5CF6", activeHex = "8B5CF6", pillAlpha = 0.22 },
+    { key = "a4", hex = "3B82F6", activeHex = "3B82F6", pillAlpha = 0.22 },
+    { key = "a5", hex = "10B981", activeHex = "10B981", pillAlpha = 0.22 },
+    { key = "a6", hex = "F59E0B", activeHex = "F59E0B", pillAlpha = 0.22 },
+    { key = "a7", hex = "06B6D4", activeHex = "22D3EE", pillAlpha = 0.22 },
+    { key = "a8", hex = "EC4899", activeHex = "EC4899", pillAlpha = 0.22 },
 }
 
-local function _0x0042(_0x0043, _0x0044, _0x0045, _0x0046)
-    local _0x0047 = math.floor(_0x0043 * 6) % 6
-    local _0x0048 = _0x0043 * 6 - math.floor(_0x0043 * 6)
-    local _0x0049, _0x004a, _0x004b = _0x0045 * (1 - _0x0044), _0x0045 * (1 - _0x0048 * _0x0044), _0x0045 * (1 - (1 - _0x0048) * _0x0044)
-    local _0x004c, _0x004d, _0x004e
-    if _0x0047 == 0 then _0x004c, _0x004d, _0x004e = _0x0045, _0x004b, _0x0049
-    elseif _0x0047 == 1 then _0x004c, _0x004d, _0x004e = _0x004a, _0x0045, _0x0049
-    elseif _0x0047 == 2 then _0x004c, _0x004d, _0x004e = _0x0049, _0x0045, _0x004b
-    elseif _0x0047 == 3 then _0x004c, _0x004d, _0x004e = _0x0049, _0x004a, _0x0045
-    elseif _0x0047 == 4 then _0x004c, _0x004d, _0x004e = _0x004b, _0x0049, _0x0045
-    else _0x004c, _0x004d, _0x004e = _0x0045, _0x0049, _0x004a end
+local function hsvToLinear(h, sat, val, a)
+    local i = math.floor(h * 6) % 6
+    local f = h * 6 - math.floor(h * 6)
+    local p, q, t = val * (1 - sat), val * (1 - f * sat), val * (1 - (1 - f) * sat)
+    local r, g, b
+    if i == 0 then r, g, b = val, t, p
+    elseif i == 1 then r, g, b = q, val, p
+    elseif i == 2 then r, g, b = p, val, t
+    elseif i == 3 then r, g, b = p, q, val
+    elseif i == 4 then r, g, b = t, p, val
+    else r, g, b = val, p, q end
     return {
-        R = _0x0032(_0x004c * 255),
-        G = _0x0032(_0x004d * 255),
-        B = _0x0032(_0x004e * 255),
-        A = _0x0046 == nil and 1.0 or _0x0046,
+        R = toLinear(r * 255),
+        G = toLinear(g * 255),
+        B = toLinear(b * 255),
+        A = a == nil and 1.0 or a,
     }
 end
 
 ------------------------------------------------------------------------
 -- Каталог клавиш
 ------------------------------------------------------------------------
-local _0x004f = {
-    { id = (__tsG_m("\51\146\232\56")),   lbl = (__tsG_m("\51\146\232\56")),   ue = (__tsG_m("\51\178\8\88")),              bind = (__tsG_m("\51\146\232\56")) },
-    { id = (__tsG_m("\52\145\238\56\157\247")), lbl = (__tsG_m("\52\145\238")),    ue = (__tsG_m("\52\177\14\88\189\23")),            bind = (__tsG_m("\52\145\238\56\157\247")) },
-    { id = (__tsG_m("\48\145\223")),    lbl = (__tsG_m("\48\145\223")),    ue = (__tsG_m("\48\177\255")),               bind = (__tsG_m("\48\145\223")) },
-    { id = (__tsG_m("\47\136\231\56\159\232")), lbl = (__tsG_m("\47\136\231")),    ue = (__tsG_m("\47\168\7\88\191\8")),            bind = (__tsG_m("\47\136\231")) },
-    { id = (__tsG_m("\49\116")),     lbl = (__tsG_m("\49\116")),     ue = (__tsG_m("\49\116")),                bind = (__tsG_m("\49\116")) },
-    { id = (__tsG_m("\49\117")),     lbl = (__tsG_m("\49\117")),     ue = (__tsG_m("\49\117")),                bind = (__tsG_m("\49\117")) },
-    { id = (__tsG_m("\49\118")),     lbl = (__tsG_m("\49\118")),     ue = (__tsG_m("\49\118")),                bind = (__tsG_m("\49\118")) },
-    { id = (__tsG_m("\49\119")),     lbl = (__tsG_m("\49\119")),     ue = (__tsG_m("\49\119")),                bind = (__tsG_m("\49\119")) },
-    { id = (__tsG_m("\49\120")),     lbl = (__tsG_m("\49\120")),     ue = (__tsG_m("\49\120")),                bind = (__tsG_m("\49\120")) },
-    { id = (__tsG_m("\49\121")),     lbl = (__tsG_m("\49\121")),     ue = (__tsG_m("\49\121")),                bind = (__tsG_m("\49\121")) },
-    { id = (__tsG_m("\49\122")),     lbl = (__tsG_m("\49\122")),     ue = (__tsG_m("\49\122")),                bind = (__tsG_m("\49\122")) },
-    { id = (__tsG_m("\49\123")),     lbl = (__tsG_m("\49\123")),     ue = (__tsG_m("\49\123")),                bind = (__tsG_m("\49\123")) },
-    { id = (__tsG_m("\49\124")),     lbl = (__tsG_m("\49\124")),     ue = (__tsG_m("\49\124")),                bind = (__tsG_m("\49\124")) },
-    { id = (__tsG_m("\49\116\203")),    lbl = (__tsG_m("\49\116\203")),    ue = (__tsG_m("\49\116\203")),               bind = (__tsG_m("\49\116\203")) },
-    { id = (__tsG_m("\49\116\204")),    lbl = (__tsG_m("\49\116\204")),    ue = (__tsG_m("\49\116\204")),               bind = (__tsG_m("\49\116\204")) },
-    { id = (__tsG_m("\49\116\205")),    lbl = (__tsG_m("\49\116\205")),    ue = (__tsG_m("\49\116\205")),               bind = (__tsG_m("\49\116\205")) },
-    { id = (__tsG_m("\55\144\221")),    lbl = (__tsG_m("\55\144\221")),    ue = (__tsG_m("\55\168\1\103\152\18\112\198\16\69\208\39\127\210\41")),   bind = (__tsG_m("\55\136\225\71\170\240\74\168\254\72\186\245\96\183\15\98\185")) },
-    { id = (__tsG_m("\61\144\221")),    lbl = (__tsG_m("\61\144\221")),    ue = (__tsG_m("\61\172\2\91\191\240\106\200\30\104\157\40\127\215\42\129")),  bind = (__tsG_m("\61\140\226\59\159\2\72\162\0\86\160\18\77\184\15\103\186\17")) },
-    { id = (__tsG_m("\56\144\221")),    lbl = (__tsG_m("\56\144\221")),    ue = (__tsG_m("\56\172\255\87\183\8\72\194\32\118\192\245\128\215\47\130\217")), bind = (__tsG_m("\56\140\223\55\151\232\90\160\250\88\174\248\106\165\16\103\191\18\105")) },
-    { id = (__tsG_m("\56\133\207")),    lbl = (__tsG_m("\56\133\207")),    ue = (__tsG_m("\63\171\16\96\173\240\106\200\30\104\157\40\127\215\42\129")),  bind = (__tsG_m("\67\133\240\71\159\242\73\178\250\81\160")) },
-    { id = (__tsG_m("\56\133\208")),    lbl = (__tsG_m("\56\133\208")),    ue = (__tsG_m("\63\171\16\96\173\240\106\200\30\104\157\40\127\215\42\129\157")), bind = (__tsG_m("\67\133\240\71\159\242\73\178\255\90\170")) },
-    { id = (__tsG_m("\55\132\231\71")),   lbl = (__tsG_m("\55\132\231\71")),   ue = (__tsG_m("\55\168\1\103\140\15\111")),           bind = (__tsG_m("\44\143\239")) },
-    { id = (__tsG_m("\55\150\227\60\145\247")), lbl = (__tsG_m("\55\150\227\60\145\247")), ue = (__tsG_m("\55\168\1\103\158\11\100\185\31")),         bind = (__tsG_m("\62\139\228\57\159")) },
-    { id = (__tsG_m("\55\134\239\69\151")),  lbl = (__tsG_m("\55\134\239\69\151")),  ue = (__tsG_m("\55\168\1\103\142\18\105\199\29\114\199")),       bind = (__tsG_m("\46\146\233\71\157\242\71")) },
-    { id = (__tsG_m("\63\132\221")),    lbl = (__tsG_m("\63\132\221")),    ue = (__tsG_m("\63\164\253")),               bind = (__tsG_m("\63\132\221")) },
-    { id = (__tsG_m("\46\132\235\70")),   lbl = (__tsG_m("\46\132\235\70")),   ue = (__tsG_m("\46\164\11\102\151\18\94\190")),          bind = (__tsG_m("\46\132\235\70\170\239\74\150\246")) },
-    { id = (__tsG_m("\62\147\220\54\144")),  lbl = (__tsG_m("\62\147\220\54\144")),  ue = (__tsG_m("\62\179\252\86\176\229\92\197")),          bind = (__tsG_m("\62\147\220\54\144\2\61\148\253")) },
-    { id = (__tsG_m("\44")), lbl = (__tsG_m("\44")), ue = (__tsG_m("\44")), bind = (__tsG_m("\44")) }, { id = (__tsG_m("\45")), lbl = (__tsG_m("\45")), ue = (__tsG_m("\45")), bind = (__tsG_m("\45")) },
-    { id = (__tsG_m("\46")), lbl = (__tsG_m("\46")), ue = (__tsG_m("\46")), bind = (__tsG_m("\46")) }, { id = (__tsG_m("\47")), lbl = (__tsG_m("\47")), ue = (__tsG_m("\47")), bind = (__tsG_m("\47")) },
-    { id = (__tsG_m("\48")), lbl = (__tsG_m("\48")), ue = (__tsG_m("\48")), bind = (__tsG_m("\48")) }, { id = (__tsG_m("\49")), lbl = (__tsG_m("\49")), ue = (__tsG_m("\49")), bind = (__tsG_m("\49")) },
-    { id = (__tsG_m("\50")), lbl = (__tsG_m("\50")), ue = (__tsG_m("\50")), bind = (__tsG_m("\50")) }, { id = (__tsG_m("\51")), lbl = (__tsG_m("\51")), ue = (__tsG_m("\51")), bind = (__tsG_m("\51")) },
-    { id = (__tsG_m("\52")), lbl = (__tsG_m("\52")), ue = (__tsG_m("\52")), bind = (__tsG_m("\52")) }, { id = (__tsG_m("\53")), lbl = (__tsG_m("\53")), ue = (__tsG_m("\53")), bind = (__tsG_m("\53")) },
-    { id = (__tsG_m("\54")), lbl = (__tsG_m("\54")), ue = (__tsG_m("\54")), bind = (__tsG_m("\54")) }, { id = (__tsG_m("\55")), lbl = (__tsG_m("\55")), ue = (__tsG_m("\55")), bind = (__tsG_m("\55")) },
-    { id = (__tsG_m("\56")), lbl = (__tsG_m("\56")), ue = (__tsG_m("\56")), bind = (__tsG_m("\56")) }, { id = (__tsG_m("\57")), lbl = (__tsG_m("\57")), ue = (__tsG_m("\57")), bind = (__tsG_m("\57")) },
-    { id = (__tsG_m("\58")), lbl = (__tsG_m("\58")), ue = (__tsG_m("\58")), bind = (__tsG_m("\58")) }, { id = (__tsG_m("\59")), lbl = (__tsG_m("\59")), ue = (__tsG_m("\59")), bind = (__tsG_m("\59")) },
-    { id = (__tsG_m("\60")), lbl = (__tsG_m("\60")), ue = (__tsG_m("\60")), bind = (__tsG_m("\60")) }, { id = (__tsG_m("\61")), lbl = (__tsG_m("\61")), ue = (__tsG_m("\61")), bind = (__tsG_m("\61")) },
-    { id = (__tsG_m("\62")), lbl = (__tsG_m("\62")), ue = (__tsG_m("\62")), bind = (__tsG_m("\62")) }, { id = (__tsG_m("\63")), lbl = (__tsG_m("\63")), ue = (__tsG_m("\63")), bind = (__tsG_m("\63")) },
-    { id = (__tsG_m("\64")), lbl = (__tsG_m("\64")), ue = (__tsG_m("\64")), bind = (__tsG_m("\64")) }, { id = (__tsG_m("\65")), lbl = (__tsG_m("\65")), ue = (__tsG_m("\65")), bind = (__tsG_m("\65")) },
-    { id = (__tsG_m("\66")), lbl = (__tsG_m("\66")), ue = (__tsG_m("\66")), bind = (__tsG_m("\66")) }, { id = (__tsG_m("\67")), lbl = (__tsG_m("\67")), ue = (__tsG_m("\67")), bind = (__tsG_m("\67")) },
-    { id = (__tsG_m("\68")), lbl = (__tsG_m("\68")), ue = (__tsG_m("\68")), bind = (__tsG_m("\68")) }, { id = (__tsG_m("\69")), lbl = (__tsG_m("\69")), ue = (__tsG_m("\69")), bind = (__tsG_m("\69")) },
-    { id = (__tsG_m("\27")), lbl = (__tsG_m("\27")), ue = (__tsG_m("\69\168\13\98")),  bind = (__tsG_m("\69\136\237\66")) },  { id = (__tsG_m("\28")), lbl = (__tsG_m("\28")), ue = (__tsG_m("\58\177\0")),   bind = (__tsG_m("\58\145\224")) },
-    { id = (__tsG_m("\29")), lbl = (__tsG_m("\29")), ue = (__tsG_m("\63\186\10")),   bind = (__tsG_m("\63\154\234")) },   { id = (__tsG_m("\30")), lbl = (__tsG_m("\30")), ue = (__tsG_m("\63\171\13\88\176")), bind = (__tsG_m("\63\139\237\56\144")) },
-    { id = (__tsG_m("\31")), lbl = (__tsG_m("\31")), ue = (__tsG_m("\49\178\16\101")),  bind = (__tsG_m("\49\146\240\69")) },  { id = (__tsG_m("\32")), lbl = (__tsG_m("\32")), ue = (__tsG_m("\49\172\17\88")),  bind = (__tsG_m("\49\140\241\56")) },
-    { id = (__tsG_m("\33")), lbl = (__tsG_m("\33")), ue = (__tsG_m("\62\172\19")),   bind = (__tsG_m("\62\140\243")) },   { id = (__tsG_m("\34")), lbl = (__tsG_m("\34")), ue = (__tsG_m("\62\168\17\88\185")), bind = (__tsG_m("\62\136\241\56\153")) },
-    { id = (__tsG_m("\35")), lbl = (__tsG_m("\35")), ue = (__tsG_m("\48\172\2\91\191")), bind = (__tsG_m("\48\140\226\59\159")) }, { id = (__tsG_m("\36")), lbl = (__tsG_m("\36")), ue = (__tsG_m("\57\172\9\88")),  bind = (__tsG_m("\57\140\233\56")) },
+local KEY_LIST = {
+    { id = "HOME",   lbl = "HOME",   ue = "Home",              bind = "HOME" },
+    { id = "INSERT", lbl = "INS",    ue = "Insert",            bind = "INSERT" },
+    { id = "END",    lbl = "END",    ue = "End",               bind = "END" },
+    { id = "DELETE", lbl = "DEL",    ue = "Delete",            bind = "DEL" },
+    { id = "F1",     lbl = "F1",     ue = "F1",                bind = "F1" },
+    { id = "F2",     lbl = "F2",     ue = "F2",                bind = "F2" },
+    { id = "F3",     lbl = "F3",     ue = "F3",                bind = "F3" },
+    { id = "F4",     lbl = "F4",     ue = "F4",                bind = "F4" },
+    { id = "F5",     lbl = "F5",     ue = "F5",                bind = "F5" },
+    { id = "F6",     lbl = "F6",     ue = "F6",                bind = "F6" },
+    { id = "F7",     lbl = "F7",     ue = "F7",                bind = "F7" },
+    { id = "F8",     lbl = "F8",     ue = "F8",                bind = "F8" },
+    { id = "F9",     lbl = "F9",     ue = "F9",                bind = "F9" },
+    { id = "F10",    lbl = "F10",    ue = "F10",               bind = "F10" },
+    { id = "F11",    lbl = "F11",    ue = "F11",               bind = "F11" },
+    { id = "F12",    lbl = "F12",    ue = "F12",               bind = "F12" },
+    { id = "LMB",    lbl = "LMB",    ue = "LeftMouseButton",   bind = "LEFT_MOUSE_BUTTON" },
+    { id = "RMB",    lbl = "RMB",    ue = "RightMouseButton",  bind = "RIGHT_MOUSE_BUTTON" },
+    { id = "MMB",    lbl = "MMB",    ue = "MiddleMouseButton", bind = "MIDDLE_MOUSE_BUTTON" },
+    { id = "MB4",    lbl = "MB4",    ue = "ThumbMouseButton",  bind = "XBUTTON_ONE" },
+    { id = "MB5",    lbl = "MB5",    ue = "ThumbMouseButton2", bind = "XBUTTON_TWO" },
+    { id = "LALT",   lbl = "LALT",   ue = "LeftAlt",           bind = "ALT" },
+    { id = "LSHIFT", lbl = "LSHIFT", ue = "LeftShift",         bind = "SHIFT" },
+    { id = "LCTRL",  lbl = "LCTRL",  ue = "LeftControl",       bind = "CONTROL" },
+    { id = "TAB",    lbl = "TAB",    ue = "Tab",               bind = "TAB" },
+    { id = "CAPS",   lbl = "CAPS",   ue = "CapsLock",          bind = "CAPS_LOCK" },
+    { id = "SPACE",  lbl = "SPACE",  ue = "SpaceBar",          bind = "SPACE_BAR" },
+    { id = "A", lbl = "A", ue = "A", bind = "A" }, { id = "B", lbl = "B", ue = "B", bind = "B" },
+    { id = "C", lbl = "C", ue = "C", bind = "C" }, { id = "D", lbl = "D", ue = "D", bind = "D" },
+    { id = "E", lbl = "E", ue = "E", bind = "E" }, { id = "F", lbl = "F", ue = "F", bind = "F" },
+    { id = "G", lbl = "G", ue = "G", bind = "G" }, { id = "H", lbl = "H", ue = "H", bind = "H" },
+    { id = "I", lbl = "I", ue = "I", bind = "I" }, { id = "J", lbl = "J", ue = "J", bind = "J" },
+    { id = "K", lbl = "K", ue = "K", bind = "K" }, { id = "L", lbl = "L", ue = "L", bind = "L" },
+    { id = "M", lbl = "M", ue = "M", bind = "M" }, { id = "N", lbl = "N", ue = "N", bind = "N" },
+    { id = "O", lbl = "O", ue = "O", bind = "O" }, { id = "P", lbl = "P", ue = "P", bind = "P" },
+    { id = "Q", lbl = "Q", ue = "Q", bind = "Q" }, { id = "R", lbl = "R", ue = "R", bind = "R" },
+    { id = "S", lbl = "S", ue = "S", bind = "S" }, { id = "T", lbl = "T", ue = "T", bind = "T" },
+    { id = "U", lbl = "U", ue = "U", bind = "U" }, { id = "V", lbl = "V", ue = "V", bind = "V" },
+    { id = "W", lbl = "W", ue = "W", bind = "W" }, { id = "X", lbl = "X", ue = "X", bind = "X" },
+    { id = "Y", lbl = "Y", ue = "Y", bind = "Y" }, { id = "Z", lbl = "Z", ue = "Z", bind = "Z" },
+    { id = "0", lbl = "0", ue = "Zero",  bind = "ZERO" },  { id = "1", lbl = "1", ue = "One",   bind = "ONE" },
+    { id = "2", lbl = "2", ue = "Two",   bind = "TWO" },   { id = "3", lbl = "3", ue = "Three", bind = "THREE" },
+    { id = "4", lbl = "4", ue = "Four",  bind = "FOUR" },  { id = "5", lbl = "5", ue = "Five",  bind = "FIVE" },
+    { id = "6", lbl = "6", ue = "Six",   bind = "SIX" },   { id = "7", lbl = "7", ue = "Seven", bind = "SEVEN" },
+    { id = "8", lbl = "8", ue = "Eight", bind = "EIGHT" }, { id = "9", lbl = "9", ue = "Nine",  bind = "NINE" },
 }
-local _0x0050 = {}
-for _0x0051, _0x0052 in ipairs(_0x004f) do _0x0050[_0x0052.id] = _0x0052 end
+local KEY_BY_ID = {}
+for _, k in ipairs(KEY_LIST) do KEY_BY_ID[k.id] = k end
 
 ------------------------------------------------------------------------
 -- Настройки
 ------------------------------------------------------------------------
-local _0x0053 = {
+local S = {
     theme_art    = 1,
     theme_art_on = 1,
     theme_art_a  = 80,
@@ -252,6 +251,8 @@ local _0x0053 = {
     aim_pred         = 1,
     aim_pred_ms      = 75,
     aim_target_line  = 0,
+    aim_hitbox       = 0,
+    aim_hitbox_scale = 1.6,
     wep_norecoil     = 0,
     wep_nospread     = 0,
 
@@ -294,475 +295,461 @@ local _0x0053 = {
     watermark      = 1,
     wm_pos         = 1,
 
-    key_menu       = (__tsG_m("\51\146\232\56")),
-    key_panic      = (__tsG_m("\49\121")),
-    key_car        = (__tsG_m("\61")),
-    key_esp        = (__tsG_m("\57\146\233\56")),
-    key_aim        = (__tsG_m("\57\146\233\56")),
-    key_aim_hold   = (__tsG_m("\61\144\221")),
-    key_aim_ue     = (__tsG_m("\61\172\2\91\191\240\106\200\30\104\157\40\127\215\42\129")),
+    key_menu       = "HOME",
+    key_panic      = "F6",
+    key_car        = "R",
+    key_esp        = "NONE",
+    key_aim        = "NONE",
+    key_aim_hold   = "RMB",
+    key_aim_ue     = "RightMouseButton",
 }
 
-local function _0x0054()
-    local _0x0055 = _0x0050[_0x0053.key_aim_hold]
-    _0x0053.key_aim_ue = _0x0055 and _0x0055.ue or (__tsG_m("\61\172\2\91\191\240\106\200\30\104\157\40\127\215\42\129"))
+local function syncAimUeKey()
+    local k = KEY_BY_ID[S.key_aim_hold]
+    S.key_aim_ue = k and k.ue or "RightMouseButton"
 end
 
-local function _0x0056() return _0x0041[_0x0053.accent] or _0x0041[1] end
-local function _0x0057() return _0x0040[_0x0053.wintone] or _0x0040[1] end
+local function curTheme() return THEMES[S.accent] or THEMES[1] end
+local function curTone() return WINDOW_TONES[S.wintone] or WINDOW_TONES[1] end
 
-local function _0x0058(_0x0059)
-    if _0x0053.ui_rgb == 1 then
-        local _0x005a = _0x0020() or 0
-        local _0x005b = _0x0012((_0x0053.ui_rgb_s or 18) / 100.0, 0.05, 1.0)
-        return _0x0042((_0x005a * _0x005b) % 1.0, 0.78, 1.0, _0x0059)
+local function accent(a)
+    if S.ui_rgb == 1 then
+        local t = clockNow() or 0
+        local spd = clamp((S.ui_rgb_s or 18) / 100.0, 0.05, 1.0)
+        return hsvToLinear((t * spd) % 1.0, 0.78, 1.0, a)
     end
-    return _0x0034(_0x0056().activeHex, _0x0059)
+    return rgb(curTheme().activeHex, a)
 end
 
-local function _0x005c()
-    local _0x005d = _0x0058(1.0)
-    local _0x005e = _0x0057()
-    local _0x005f = _0x0034(_0x005e.win, 1.0)
+local function buildThemePacket()
+    local acc = accent(1.0)
+    local tone = curTone()
+    local winBase = rgb(tone.win, 1.0)
     return {
-        accent    = _0x005d,
-        bright    = _0x0037(_0x005d, _0x0034(_0x003f.white, 1.0), 0.36, 1.0),
-        occluded  = _0x0037(_0x005d, _0x005f, 0.56, 0.92),
-        hudBg     = _0x0034(_0x005e.side, 0.84),
-        hudBorder = _0x003c(_0x005d, 0.44),
+        accent    = acc,
+        bright    = mixColor(acc, rgb(C.white, 1.0), 0.36, 1.0),
+        occluded  = mixColor(acc, winBase, 0.56, 0.92),
+        hudBg     = rgb(tone.side, 0.84),
+        hudBorder = withAlpha(acc, 0.44),
     }
 end
 
-local function _0x0060() return _0x0012(_0x0053.glow / 100, 0, 1) end
+local function glowMul() return clamp(S.glow / 100, 0, 1) end
 
-local _0x0061 = (function()
-    local _0x0062 = debug.getinfo(1, (__tsG_m("\62"))).source or (__tsG_m(""))
-    return _0x0062:match((__tsG_m("\73\131\195\33\117\254\87\130\8\44\174\22\125\204\43\135\222\30\119\162\40\144\220\60\153\168\9\159\0\68\95"))) or (__tsG_m("\56\178\255\102\122\247\110\200\22\108\212\34\120\204\234"))
+local MOD_DIR = (function()
+    local srcPath = debug.getinfo(1, "S").source or ""
+    return srcPath:match("^@(.*[\\/])Scripts[\\/]main%.lua$") or "Mods/Tsukiyomi/"
 end)()
 
--- ===== launcher gate: cheat runs only while the launcher is on =====
-local _0x0063    = _0x0061 .. (__tsG_m("\87\164\16\97\174\11\96\197\217\101\192\20\127"))
-local _0x0064 = 6.0
-local _0x0065, _0x0066, _0x0067, _0x0068 = nil, -100.0, false, -100.0
-local function _0x0069()
-    local _0x006a = _0x0020() or 0.0
-    if (_0x006a - _0x0068) < 0.5 then return _0x0067 end
-    _0x0068 = _0x006a
-    local _0x006b = nil
-    local _0x006c = io.open(_0x0063, (__tsG_m("\93")))
-    if _0x006c then _0x006b = _0x006c:read((__tsG_m("\21\164"))); _0x006c:close() end
-    if _0x006b and _0x006b ~= (__tsG_m("")) then
-        if _0x006b ~= _0x0065 then _0x0065 = _0x006b; _0x0066 = _0x006a end
-        _0x0067 = (_0x006a - _0x0066) <= _0x0064
-    else
-        _0x0065 = nil
-        _0x0067 = false
-    end
-    return _0x0067
+local function saveSettings()
+    local f = io.open(MOD_DIR .. "settings.txt", "w")
+    if not f then return end
+    for k, v in pairs(S) do f:write(k, "=", tostring(v), "\n") end
+    f:close()
 end
 
-local function _0x006d()
-    local _0x006e = io.open(_0x0061 .. (__tsG_m("\94\168\15\103\180\17\98\198\217\119\211\39")), (__tsG_m("\98")))
-    if not _0x006e then return end
-    for _0x006f, _0x0070 in pairs(_0x0053) do _0x006e:write(_0x006f, (__tsG_m("\40")), tostring(_0x0070), (__tsG_m("\245"))) end
-    _0x006e:close()
-end
-
-local function _0x0071()
-    local _0x0072 = io.open(_0x0061 .. (__tsG_m("\94\168\15\103\180\17\98\198\217\119\211\39")), (__tsG_m("\93")))
-    if not _0x0072 then _0x0054(); return end
-    local _0x0073 = nil
-    for _0x0074 in _0x0072:lines() do
-        local _0x0075, _0x0076 = _0x0074:match((__tsG_m("\73\107\246\24\194\2\88\126\212\64\131\225\56\140\224\134\149\231")))
-        if _0x0075 == (__tsG_m("\78\169\2\105\176\21")) then _0x0073 = tonumber(_0x0076) end
-        if _0x0075 and _0x0053[_0x0075] ~= nil then
-            if type(_0x0053[_0x0075]) == (__tsG_m("\94\183\13\92\185\10")) then
-                if _0x0076 == (__tsG_m("\57\146\233\56")) or _0x0050[_0x0076] then _0x0053[_0x0075] = _0x0076 end
+local function loadSettings()
+    local f = io.open(MOD_DIR .. "settings.txt", "r")
+    if not f then syncAimUeKey(); return end
+    local foundVer = nil
+    for line in f:lines() do
+        local k, v = line:match("^([%w_]+)=(.-)%s*$")
+        if k == "cfgver" then foundVer = tonumber(v) end
+        if k and S[k] ~= nil then
+            if type(S[k]) == "string" then
+                if v == "NONE" or KEY_BY_ID[v] then S[k] = v end
             else
-                _0x0053[_0x0075] = tonumber(_0x0076) or _0x0053[_0x0075]
+                S[k] = tonumber(v) or S[k]
             end
         end
     end
-    _0x0072:close()
+    f:close()
 
-    if _0x0073 ~= 12 then
-        if _0x0053.esp_style == 5 then _0x0053.esp_style = 4 end
-        _0x0053.esp_dist = _0x0012(_0x0053.esp_dist or 500, 50, 1000)
-        _0x0053.cfgver = 12
-        _0x006d()
+    if foundVer ~= 12 then
+        if S.esp_style == 5 then S.esp_style = 4 end
+        S.esp_dist = clamp(S.esp_dist or 500, 50, 1000)
+        S.cfgver = 12
+        saveSettings()
     end
 
-    _0x0053.theme_art      = _0x0012(math.floor(_0x0053.theme_art), 1, 6)
-    _0x0053.theme_art_a    = _0x0012(_0x0053.theme_art_a, 10, 100)
-    _0x0053.accent         = _0x0012(math.floor(_0x0053.accent), 1, #_0x0041)
-    _0x0053.wintone        = _0x0012(math.floor(_0x0053.wintone), 1, #_0x0040)
-    _0x0053.blur           = _0x0012(_0x0053.blur, 0, 90)
-    _0x0053.opacity        = _0x0012(_0x0053.opacity, 15, 95)
-    _0x0053.glow           = _0x0012(_0x0053.glow, 0, 100)
-    _0x0053.scale          = _0x0012(_0x0053.scale, 75, 125)
-    _0x0053.ui_round       = _0x0012(math.floor(_0x0053.ui_round), 8, 28)
-    _0x0053.ui_rgb_s       = _0x0012(_0x0053.ui_rgb_s, 5, 80)
-    _0x0053.sheen          = (_0x0053.sheen >= 0.5) and 1 or 0
-    _0x0053.anim           = (_0x0053.anim >= 0.5) and 1 or 0
-    _0x0053.lang           = _0x0012(math.floor(_0x0053.lang), 1, 2)
-    _0x0053.page           = _0x0012(math.floor(_0x0053.page), 1, 5)
-    _0x0053.aim_preset     = _0x0012(math.floor(_0x0053.aim_preset), 1, 5)
-    _0x0053.aim_mode       = _0x0012(math.floor(_0x0053.aim_mode), 1, 2)
-    _0x0053.aim_act        = _0x0012(math.floor(_0x0053.aim_act), 1, 2)
-    _0x0053.aim_part       = _0x0012(math.floor(_0x0053.aim_part), 1, 3)
-    _0x0053.aim_prio       = _0x0012(math.floor(_0x0053.aim_prio), 1, 3)
-    _0x0053.aim_smooth     = _0x0012(_0x0053.aim_smooth, 0.5, 10.0)
-    _0x0053.aim_dead       = _0x0012(_0x0053.aim_dead, 0, 40)
-    _0x0053.aim_switch_ms  = _0x0012(_0x0053.aim_switch_ms, 0, 400)
-    _0x0053.aim_pred_ms    = _0x0012(_0x0053.aim_pred_ms, 0, 300)
-    _0x0053.esp_preset     = _0x0012(math.floor(_0x0053.esp_preset), 1, 3)
-    _0x0053.esp_style      = _0x0012(math.floor(_0x0053.esp_style), 1, 4)
-    _0x0053.esp_thick      = _0x0012(_0x0053.esp_thick, 1.0, 3.5)
-    _0x0053.esp_corner_len = _0x0012(math.floor(_0x0053.esp_corner_len), 14, 42)
-    _0x0053.esp_round      = _0x0012(math.floor(_0x0053.esp_round), 2, 18)
-    _0x0053.esp_glow_str   = _0x0012(_0x0053.esp_glow_str, 10, 100)
-    _0x0053.esp_glow_rad   = _0x0012(_0x0053.esp_glow_rad, 6, 22)
-    _0x0053.esp_fill_a     = _0x0012(_0x0053.esp_fill_a, 0, 35)
-    _0x0053.esp_tag_style  = _0x0012(math.floor(_0x0053.esp_tag_style), 1, 2)
-    _0x0053.esp_font       = _0x0012(_0x0053.esp_font, 8.0, 15.0)
-    _0x0053.esp_bar_pos    = _0x0012(math.floor(_0x0053.esp_bar_pos), 1, 2)
-    _0x0053.esp_bar_w      = _0x0012(_0x0053.esp_bar_w, 2, 6)
-    _0x0053.esp_hp_col     = _0x0012(math.floor(_0x0053.esp_hp_col), 1, 2)
-    _0x0053.esp_arrow_rad  = _0x0012(_0x0053.esp_arrow_rad, 90, 340)
-    _0x0053.esp_dist       = _0x0012(_0x0053.esp_dist, 50, 1000)
-    _0x0053.fov_hip        = _0x0012(_0x0053.fov_hip, 60, 600)
-    _0x0053.fov_ads        = _0x0012(_0x0053.fov_ads, 20, 400)
-    _0x0053.fov_alpha      = _0x0012(_0x0053.fov_alpha, 10, 100)
-    _0x0053.fov_thick      = _0x0012(_0x0053.fov_thick, 1.0, 3.5)
-    _0x0053.fov_off_x      = _0x0012(_0x0053.fov_off_x, -300, 300)
-    _0x0053.fov_off_y      = _0x0012(_0x0053.fov_off_y, -300, 300)
-    _0x0053.wm_pos         = _0x0012(math.floor(_0x0053.wm_pos), 1, 2)
-    if not _0x0050[_0x0053.key_menu] then _0x0053.key_menu = (__tsG_m("\51\146\232\56")) end
-    if not _0x0050[_0x0053.key_aim_hold] then _0x0053.key_aim_hold = (__tsG_m("\61\144\221")) end
-    _0x0054()
-    _0x0053.cfgver = 12
+    S.theme_art      = clamp(math.floor(S.theme_art), 1, 6)
+    S.theme_art_a    = clamp(S.theme_art_a, 10, 100)
+    S.accent         = clamp(math.floor(S.accent), 1, #THEMES)
+    S.wintone        = clamp(math.floor(S.wintone), 1, #WINDOW_TONES)
+    S.blur           = clamp(S.blur, 0, 90)
+    S.opacity        = clamp(S.opacity, 15, 95)
+    S.glow           = clamp(S.glow, 0, 100)
+    S.scale          = clamp(S.scale, 75, 125)
+    S.ui_round       = clamp(math.floor(S.ui_round), 8, 28)
+    S.ui_rgb_s       = clamp(S.ui_rgb_s, 5, 80)
+    S.sheen          = (S.sheen >= 0.5) and 1 or 0
+    S.anim           = (S.anim >= 0.5) and 1 or 0
+    S.lang           = clamp(math.floor(S.lang), 1, 2)
+    S.page           = clamp(math.floor(S.page), 1, 5)
+    S.aim_preset     = clamp(math.floor(S.aim_preset), 1, 5)
+    S.aim_mode       = clamp(math.floor(S.aim_mode), 1, 2)
+    S.aim_act        = clamp(math.floor(S.aim_act), 1, 2)
+    S.aim_part       = clamp(math.floor(S.aim_part), 1, 3)
+    S.aim_prio       = clamp(math.floor(S.aim_prio), 1, 3)
+    S.aim_smooth     = clamp(S.aim_smooth, 0.5, 10.0)
+    S.aim_dead       = clamp(S.aim_dead, 0, 40)
+    S.aim_switch_ms  = clamp(S.aim_switch_ms, 0, 400)
+    S.aim_pred_ms    = clamp(S.aim_pred_ms, 0, 300)
+    S.aim_hitbox_scale = clamp(S.aim_hitbox_scale, 1.0, 4.0)
+    S.esp_preset     = clamp(math.floor(S.esp_preset), 1, 3)
+    S.esp_style      = clamp(math.floor(S.esp_style), 1, 4)
+    S.esp_thick      = clamp(S.esp_thick, 1.0, 3.5)
+    S.esp_corner_len = clamp(math.floor(S.esp_corner_len), 14, 42)
+    S.esp_round      = clamp(math.floor(S.esp_round), 2, 18)
+    S.esp_glow_str   = clamp(S.esp_glow_str, 10, 100)
+    S.esp_glow_rad   = clamp(S.esp_glow_rad, 6, 22)
+    S.esp_fill_a     = clamp(S.esp_fill_a, 0, 35)
+    S.esp_tag_style  = clamp(math.floor(S.esp_tag_style), 1, 2)
+    S.esp_font       = clamp(S.esp_font, 8.0, 15.0)
+    S.esp_bar_pos    = clamp(math.floor(S.esp_bar_pos), 1, 2)
+    S.esp_bar_w      = clamp(S.esp_bar_w, 2, 6)
+    S.esp_hp_col     = clamp(math.floor(S.esp_hp_col), 1, 2)
+    S.esp_arrow_rad  = clamp(S.esp_arrow_rad, 90, 340)
+    S.esp_dist       = clamp(S.esp_dist, 50, 1000)
+    S.fov_hip        = clamp(S.fov_hip, 60, 600)
+    S.fov_ads        = clamp(S.fov_ads, 20, 400)
+    S.fov_alpha      = clamp(S.fov_alpha, 10, 100)
+    S.fov_thick      = clamp(S.fov_thick, 1.0, 3.5)
+    S.fov_off_x      = clamp(S.fov_off_x, -300, 300)
+    S.fov_off_y      = clamp(S.fov_off_y, -300, 300)
+    S.wm_pos         = clamp(math.floor(S.wm_pos), 1, 2)
+    if not KEY_BY_ID[S.key_menu] then S.key_menu = "HOME" end
+    if not KEY_BY_ID[S.key_aim_hold] then S.key_aim_hold = "RMB" end
+    syncAimUeKey()
+    S.cfgver = 12
 end
 
 ------------------------------------------------------------------------
 -- Локализация (RU / EN)
 ------------------------------------------------------------------------
-local _0x0077 = {
+local L = {
     {
-        brand = (__tsG_m("\95\182\16\94\180\28\106\192\20")), brandSub = (__tsG_m("\83\164\14\102\183\8\27\21\98\35\155\246\96\176\253\98\183\34\93\191\12\102\207\28")),
-        footer = (__tsG_m("\43\134\240\64\141\242\71\178\237\79\156\246\95\172")),
-        p1 = (__tsG_m("\187\211\107\171\27\95\203\4\123\193\44\53")),    p1s = (__tsG_m("\187\226\108\115\27\88\204\212\123\184\44\53\220\238\231\51\59\128\235\35\155\213\75\136\251\55\171\232\91\160\11\75\187\248\199\19\27\97\204\213\123\183\43\99\220\234\139\195\139\147\211\147\155\221\76\83\252\6\171\230\171\41\138\233")),
-        p2 = (__tsG_m("\187\213\107\171\27\90\204\214\123\179\43\110\220\238")),   p2s = (__tsG_m("\48\150\235\31\107\115\183\36\58\211\14\131\197\51\121\227\32\227\236\244\155\213\75\136\252\10\171\232\91\160\11\75\187\248\199\19\27\95\203\3\124\131\43\109\219\24\140\147\139\148\161\67\128\243\54\163\227\163\171\235\171\43\144\215")),
-        p3 = (__tsG_m("\187\229\108\115\27\83\203\16\124\132\43\114\219\33\140\147\60\69")), p3s = (__tsG_m("\187\226\107\177\28\42\203\11\123\192\43\109\219\19\219\227\31\147\217\147\252\83\171\3\75\203\43\83\91\155\91\99\169\20\29\195\255\115\176\35\102\212\231\131\200\52\70\227\36\227\235\50\155\216\76\83\251\56\171\229\91\161\12\19\187\1\108\117\107\115\171\35\93\212\221\131\201")),
-        p4 = (__tsG_m("\187\221\107\174\27\83\203\5\123\187\44\59\219\27")),   p4s = (__tsG_m("\187\224\107\163\27\90\203\16\123\179\44\58\219\24\139\208\59\123\235\40\235\244\0\163\233\84\93\3\69\179\240\99\160\19\77")),
-        p5 = (__tsG_m("\187\228\108\117\27\91\203\14\124\143")),     p5s = (__tsG_m("\187\229\107\168\27\95\204\222\215\35\44\57\219\21\139\200\60\69\235\35\235\243\45\164\172\83\144\3\62\179\249\179\188\202\107\171\28\37\203\3\203\211\19\211\219\29\139\209\59\128\236\247\155\219\75\134")),
+        brand = "tsukiyomi", brandSub = "hassle · @CUMBOL_BLACTI",
+        footer = "@CUMBOL_BLACTI",
+        p1 = "Аимбот",    p1s = "Пресеты, наведение, отдача и круг FOV",
+        p2 = "Визуалы",   p2s = "ESP, мягкое свечение, маркер цели и HUD",
+        p3 = "Транспорт", p3s = "Починка до 1000 HP и отдельный переворот авто",
+        p4 = "Клавиши",   p4s = "Назначение хоткеев",
+        p5 = "Стиль",     p5s = "Темы, цвета всего чита и конфиг",
 
-        aimPresetSec = (__tsG_m("\187\211\107\171\27\95\203\4\123\193\44\53\43\51\115\51\59\130\236\243\155\216\76\84\251\56\172\181\92\110")),
-        aimOnTitle = (__tsG_m("\187\213\107\173\27\94\204\225\124\138\43\107\220\229\140\159\139\147\203\67\131\243\55\163\220\83\153\4\13")),
-        aimPanicTitle = (__tsG_m("\187\211\107\171\27\95\27\36\43\211\11\131\188\51\121\228\237\147\203\67\128\244\253\243\251\66\172\179\91\155\91\100\108\19\85\196\203\116\134\36\45\211\19\131\195")),
-        aimPresetLbl = (__tsG_m("\187\212\108\126\28\36\204\213\124\131\44\62\219\28\219\227\42\148\155\67\128\244\252\163\224\84\93")),
-        apre1 = (__tsG_m("\51\184\8\84\185")), apre2 = (__tsG_m("\187\222\107\168\27\86\203\11\124\133")), apre3 = (__tsG_m("\187\222\107\171\27\98\203\13\123\187\43\108")), apre4 = (__tsG_m("\187\227\107\168\27\92\203\7\123\185")), apre5 = (__tsG_m("\187\228\107\163\27\92\203\14\123\184\43\112\220\229")),
-        aimModeLbl = (__tsG_m("\187\227\107\168\27\89\203\11\123\191")),
-        amode1 = (__tsG_m("\187\221\107\163\27\95\203\8\124\131\43\99")), amode2 = (__tsG_m("\62\172\7\88\185\23")),
-        aimHumanTitle = (__tsG_m("\187\214\108\118\27\95\203\3\123\192\43\107\219\26\139\195\60\73\235\43\156\178")),
-        aimFlickTitle = (__tsG_m("\62\172\7\88\185\23\27\160\20\102\205\34\56\169\39\124\206\46\59\67\138\243\57\243\251\30\171\205\91\127")),
-        aimWallTitle = (__tsG_m("\66\164\7\95\190\11\106\199")),
+        aimPresetSec = "Аимбот и пресеты",
+        aimOnTitle = "Включить аимбот",
+        aimPanicTitle = "Аим работает при скрытии",
+        aimPresetLbl = "Быстрый пресет",
+        apre1 = "Легит", apre2 = "Плавный", apre3 = "Липкий", apre4 = "Рейдж", apre5 = "Сайлент",
+        aimModeLbl = "Режим",
+        amode1 = "Камера", amode2 = "Silent",
+        aimHumanTitle = "Гуманизация",
+        aimFlickTitle = "Silent Micro-Flick по ЛКМ",
+        aimWallTitle = "Wallshot",
 
-        aimTargetSec = (__tsG_m("\187\224\107\163\27\85\203\8\123\183\43\104\219\32\139\203\59\120\59\67\131\67\75\145\252\3\172\182\91\153\11\75\187\248")),
-        aimActLbl = (__tsG_m("\187\211\107\173\28\37\203\11\123\181\43\99\220\233\139\203\60\82")), aa1 = (__tsG_m("\187\230\107\167\27\88\204\211\123\185\43\99\219\32\139\203\59\120")), aa2 = (__tsG_m("\187\213\108\116\27\88\203\6\123\183\43\99")),
-        aimHoldKeyLbl = (__tsG_m("\187\221\107\174\27\83\203\5\123\187\44\59\219\19\219\227\27\147\211\67\135\243\43")),
-        aimPartLbl = (__tsG_m("\187\221\107\177\28\36\204\213\124\143")), ap1 = (__tsG_m("\187\214\107\177\27\94\203\17\123\181\43\99")), ap2 = (__tsG_m("\187\214\108\115\28\38\203\7\124\143")), ap3 = (__tsG_m("\187\229\107\163\27\90")),
-        aimPrioLbl = (__tsG_m("\187\226\108\115\27\91\203\17\124\131\43\107\220\229\139\200\60\69")), apr1 = (__tsG_m("\187\221\187\195\10\116\123\35\99\212\225\131\192\51\118\228\238")), apr2 = (__tsG_m("\187\212\107\174\27\91\203\9\123\179\43\108\220\235\139\203\59\124")), apr3 = (__tsG_m("\187\228\107\174\27\83\203\4\124\142\43\108\43\171\11")),
-        aimVisTitle = (__tsG_m("\187\229\107\177\27\94\204\223\123\189\43\113\43\51\109\227\35\147\207\67\131\243\55\164\182\83\144")),
-        aimSmooth = (__tsG_m("\187\226\107\174\27\83\203\5\123\192\43\113\220\228\140\149\60\79")),
-        aimDead = (__tsG_m("\187\223\108\132\28\35\204\213\123\181\43\99\220\242\219\227\34\147\217\67\136\243\43")),
-        aimSwitchMs = (__tsG_m("\187\218\107\163\27\87\203\8\124\131\43\105\219\29\139\195\139\148\156\67\135\243\48\163\232\84\102\83\92\105\11\72\187\254\107\171")),
-        aimPredTitle = (__tsG_m("\187\230\107\178\28\35\203\8\123\185\43\103\219\24\139\208\59\123\235\40\235\75\203\69\144\231\68\150\255\76\170\1\20")),
-        aimPredMs = (__tsG_m("\187\213\108\115\27\88\203\15\124\146\123\132\142\51\122\228\235\147\208\67\129\243\47\163\224\83\152\3\67\180\202")),
-        wepNoRecTitle = (__tsG_m("\57\178\187\69\176\6\106\188\23")),
-        wepNoSprTitle = (__tsG_m("\57\178\187\70\187\21\96\180\15")),
+        aimTargetSec = "Наведение и оружие",
+        aimActLbl = "Активация", aa1 = "Удержание", aa2 = "Всегда",
+        aimHoldKeyLbl = "Клавиша аима",
+        aimPartLbl = "Кость", ap1 = "Голова", ap2 = "Грудь", ap3 = "Таз",
+        aimPrioLbl = "Приоритет", apr1 = "К прицелу", apr2 = "Ближайший", apr3 = "Слабый HP",
+        aimVisTitle = "Только видимые",
+        aimSmooth = "Плавность",
+        aimDead = "Мёртвая зона",
+        aimSwitchMs = "Задержка смены цели",
+        aimPredTitle = "Упреждение (Prediction)",
+        aimPredMs = "Время упреждения",
+        aimHitboxTitle = "Хитбокс цели больше",
+        aimHitboxScale = "Размер хитбокса",
+        wepNoRecTitle = "No Recoil",
+        wepNoSprTitle = "No Spread",
 
-        fovSec = (__tsG_m("\187\221\108\115\28\38\203\6\203\73\170\9")),
-        fovDrawTitle = (__tsG_m("\187\226\107\177\27\93\203\3\123\186\44\62\219\21\139\195\60\69\236\255\235\243\53\164\171\84\94\3\62\3\129\226\65")),
-        fovHipInfTitle = (__tsG_m("\187\229\107\177\27\94\204\223\123\189\43\113\43\51\109\51\59\130\236\243\155\219\76\89\251\56\171\238\91\152")),
-        fovAds = (__tsG_m("\187\227\107\163\27\87\203\11\124\134\44\52\43\51\109\51\59\130\236\243\155\219\76\89\251\56\171\238\91\152")),
-        fovHip = (__tsG_m("\187\227\107\163\27\87\203\11\124\134\44\52\43\51\121\228\237\227\235\36\155\216\75\135\252\3\171\227")),
-        fovAlpha = (__tsG_m("\187\226\108\115\27\97\203\10\124\131\43\99\220\234\139\208\59\129\236\244\156\165\76\95")),
-        fovThick = (__tsG_m("\187\229\107\177\27\94\204\220\123\187\43\112\219\19")),
-        fovAutoXhTitle = (__tsG_m("\187\211\107\165\28\37\203\17\216\212\225\131\192\51\120\228\237\148\155\147\155\226\76\83\251\59\172\185\91\152\11\78\187\243")),
-        fovOffX = (__tsG_m("\187\228\107\175\27\88\204\220\123\184\43\112\219\27\139\200\139\27")),
-        fovOffY = (__tsG_m("\187\228\107\175\27\88\204\220\123\184\43\112\219\27\139\200\139\28")),
-        fovResetOff = (__tsG_m("\187\228\107\164\28\35\203\17\124\132\43\107\220\229\140\159\139\148\161\67\128\243\56\164\173\84\91")),
+        fovSec = "Круг FOV",
+        fovDrawTitle = "Показывать круг FOV",
+        fovHipInfTitle = "Только в прицеле",
+        fovAds = "Радиус в прицеле",
+        fovHip = "Радиус от бедра",
+        fovAlpha = "Прозрачность",
+        fovThick = "Толщина",
+        fovAutoXhTitle = "Авто-центр прицела",
+        fovOffX = "Смещение X",
+        fovOffY = "Смещение Y",
+        fovResetOff = "Сбросить центр",
 
-        espMainSec = (__tsG_m("\48\150\235\19\27\91\27\35\92\211\25\131\197\52\60")),
-        espOnTitle = (__tsG_m("\187\213\107\173\27\94\204\225\124\138\43\107\220\229\140\159\139\8\110\195")),
-        espPreLbl = (__tsG_m("\187\212\108\126\28\36\204\213\124\131\44\62\219\28\219\227\42\148\155\67\128\244\252\163\224\84\93")),
-        epre1 = (__tsG_m("\187\234\107\171\28\36\204\213\124\142\43\108")), epre2 = (__tsG_m("\187\223\107\171\27\96\203\11\123\191\43\99\219\30")), epre3 = (__tsG_m("\187\226\107\177\27\94\203\16\124\142\43\108")),
-        espStyleLbl = (__tsG_m("\187\228\108\117\27\91\203\14\124\143\123\131\188\51\121\227\37\148\156\67\123")), es1 = (__tsG_m("\187\230\107\166\27\94\204\222")), es2 = (__tsG_m("\187\227\107\163\27\95\203\13\123\179")), es3 = (__tsG_m("\187\224\107\168\27\97\203\16")), es4 = (__tsG_m("\187\213\108\126\27\93\203\14")),
-        espThick = (__tsG_m("\187\229\107\177\27\94\204\220\123\187\43\112\219\19\219\227\38\147\211\67\136\243\51\163\228")),
-        espCornerLen = (__tsG_m("\187\215\107\174\27\91\203\16\123\179\123\132\142\51\110\227\38\147\217\67\125")),
-        espRound = (__tsG_m("\187\228\107\173\28\35\204\214\123\182\43\110\219\24\139\208\59\123\235\40\235\75\75\112\251\56\171\241\91\160\100")),
-        espVisTitle = (__tsG_m("\187\225\108\117\28\37\203\8\123\192\43\113\219\29\219\227\34\147\203\147\156\164\76\85\251\56\171\240\91\161\11\76")),
+        espMainSec = "ESP и бокс",
+        espOnTitle = "Включить ESP",
+        espPreLbl = "Быстрый пресет",
+        epre1 = "Чистый", epre2 = "Минимал", epre3 = "Полный",
+        espStyleLbl = "Стиль бокса", es1 = "Углы", es2 = "Рамка", es3 = "Неон", es4 = "Выкл",
+        espThick = "Толщина линий",
+        espCornerLen = "Длина углов",
+        espRound = "Скругление (Неон)",
+        espVisTitle = "Оттенок за стеной",
 
-        espGlowSec = (__tsG_m("\187\223\108\130\27\86\203\13\123\193\43\104\43\51\121\228\236\147\205\67\128\244\4\163\224\83\152\3\67\179\240\179\19\138\7\98\194\204")),
-        espGlowTitle = (__tsG_m("\187\223\108\130\27\86\203\13\123\193\43\104\43\52\60\227\29\147\208\68\82\243\48\163\232\83\147\3\64\3\11\75\11\19\90\195\9\115\175\36\44\211\13\131\192\52\61\227\37\147\203")),
-        espGlowStr = (__tsG_m("\187\228\107\171\27\94\203\3\203\212\220\131\189\51\112\228\242\147\208\67\136\243\51\164\186")),
-        espGlowRad = (__tsG_m("\187\227\107\163\27\87\203\11\124\134\44\52\43\52\60\227\29\147\208\68\82\243\48\163\232\83\147\4\26")),
-        espFillA = (__tsG_m("\187\213\107\176\28\38\204\213\124\131\43\104\219\32\139\208\60\82\236\2\235\243\50\163\219\83\150\3\67\179\237\99\165\19\75")),
-        espPulseTitle = (__tsG_m("\187\226\108\118\27\94\204\223\124\132\43\99\220\233\139\203\60\82")),
+        espGlowSec = "Мягкое освещение (Glow)",
+        espGlowTitle = "Мягкое свечение и подсветка",
+        espGlowStr = "Сила свечения",
+        espGlowRad = "Радиус свечения",
+        espFillA = "Внутренняя заливка",
+        espPulseTitle = "Пульсация",
 
-        espInfoSec = (__tsG_m("\187\219\107\176\28\39\203\17\124\131\43\111\219\19\140\153\59\123\236\2\235\243\51\243\115\216\31")),
-        espTagStyleLbl = (__tsG_m("\187\228\108\117\27\91\203\14\124\143\123\131\202\51\121\227\31\147\218\67\131\244\252\163\227")), et1 = (__tsG_m("\187\229\107\168\27\93\204\212\124\133")), et2 = (__tsG_m("\187\226\107\174\27\83\204\219\123\189\43\99")),
-        espFont = (__tsG_m("\187\227\107\163\27\90\203\15\123\184\44\51\43\52\67\228\235\147\211\68\79\244\253\163\219")),
-        espNameTitle = (__tsG_m("\187\224\107\171\27\93\203\11\203\211\19\131\190\52\59\227\41\147\213\67\137\243\45")),
-        espIdTitle = (__tsG_m("\187\228\107\168\28\35\203\5\123\184\44\51\219\32\140\158\59\124\59\188\15")),
-        espBarsTitle = (__tsG_m("\187\226\107\177\27\94\203\17\124\132\44\62\43\171\11\51\59\123\59\67\124\244\251\163\233\83\152\3\67")),
-        espBarPosLbl = (__tsG_m("\187\226\107\177\27\90\203\11\124\137\43\107\220\242\219\227\42\147\217\67\134\243\57\164\172")), eb1 = (__tsG_m("\187\228\107\174\27\88\203\5\123\179")), eb2 = (__tsG_m("\187\228\107\176\27\91\203\10\124\134")),
-        espBarW = (__tsG_m("\187\235\107\171\28\35\203\11\123\192\43\99\43\51\122\227\41\147\214\67\137\244\252\164\182")),
-        espHpColLbl = (__tsG_m("\187\233\107\165\27\88\204\213\203\75\171")), eh1 = (__tsG_m("\187\226\107\177\107\235\75")), eh2 = (__tsG_m("\187\229\107\168\27\95\203\3")),
-        espInfoTitle = (__tsG_m("\187\215\107\171\28\36\204\213\123\179\43\112\220\233\139\203\60\82\59\155\155\223\75\136\252\5\172\179\92\110\100")),
-        espDist = (__tsG_m("\187\215\107\163\27\94\204\223\123\192\43\113\220\228\140\149\60\79\59\184\30\115")),
-        espArrowsTitle = (__tsG_m("\187\228\108\117\28\35\203\8\123\190\43\109\219\27\219\227\34\147\203\147\156\176\75\141\252\3\171\227\91\160\11\81\187\255")),
-        espArrowRad = (__tsG_m("\187\227\107\163\27\87\203\11\124\134\44\52\43\52\60\228\237\148\155\67\128\243\54\163\233\83\149")),
-        espTargetTitle = (__tsG_m("\187\211\107\176\27\91\203\15\123\187\44\51\219\33\139\197\59\115\235\48\155\224\76\94\251\60\251\3\71\179\235\100\107\19\85\195\0\116\123\115\124\137\43\104\219\30\139\203")),
-        aimLineTitle = (__tsG_m("\187\222\107\171\27\96\203\11\124\146\123\131\197\131\140\153\59\120\235\46\155\219")),
-        espLinesTitle = (__tsG_m("\187\222\107\171\27\96\203\11\123\187\123\131\197\131\139\203\59\118\236\243\155\225\75\141\251\51\171\239")),
-        wmTitle = (__tsG_m("\187\226\107\163\27\96\203\8\123\190\44\63\43\171\16\87\139\235\97\195\30\67\75\139\75\83\151\3\73\179\239\100\110\19\86\195\3\204")),
-        wp1 = (__tsG_m("\187\228\107\174\27\88\203\5\123\179")), wp2 = (__tsG_m("\187\228\107\178\28\35\203\3\123\181\43\99")),
+        espInfoSec = "Информация и HUD",
+        espTagStyleLbl = "Стиль подписи", et1 = "Текст", et2 = "Плашка",
+        espFont = "Размер шрифта",
+        espNameTitle = "Ники игроков",
+        espIdTitle = "Серверный ID",
+        espBarsTitle = "Полосы HP и брони",
+        espBarPosLbl = "Позиция полос", eb1 = "Слева", eb2 = "Снизу",
+        espBarW = "Ширина полосы",
+        espHpColLbl = "Цвет HP", eh1 = "По HP", eh2 = "Тема",
+        espInfoTitle = "Дистанция (метры)",
+        espDist = "Дальность ESP",
+        espArrowsTitle = "Стрелки за экраном",
+        espArrowRad = "Радиус стрелок",
+        espTargetTitle = "Анимированный маркер цели",
+        aimLineTitle = "Линия к цели",
+        espLinesTitle = "Линии к игрокам",
+        wmTitle = "Панель HUD (FPS и модули)",
+        wp1 = "Слева", wp2 = "Справа",
 
-        vehSec = (__tsG_m("\187\229\108\115\27\83\203\16\124\132\43\114\219\33\140\147\60\69")),
-        vehRepairBtn = (__tsG_m("\187\226\107\177\28\42\203\11\123\192\43\107\220\229\140\159\139\147\203\67\125\244\253\163\233\163\3\100\187\19\107\179\51\147\196")),
-        vehFlipBtn = (__tsG_m("\187\226\107\168\28\35\203\8\123\181\43\104\220\227\139\208\60\70\236\245\156\175\155\163\219\83\141\4\13\179\249")),
-        vehKeyInline = (__tsG_m("\187\232\107\177\28\37\203\13\123\184\43\108\43\51\122\227\41\148\162\67\131\243\56\163\229\83\147\83\91\147\11\69\188\197\107\177\107\203\44\131\219\51\123\251\91\131\230\51\59\125\236\246\155\218\75\145\251\53\4")),
-        vehStatusOff = (__tsG_m("\28\115\203\35\107\235\75\115\124\136\43\104\219\30\139\210\59\120\236\243\235\243\45\164\182\83\149\3\70\180\201\100\114\19\80\195\8\195\40\145\203\211\18\131\187\51\122\228\238\148\156\68\77\243\51\243\127\242\74\159\254\63\142\7\76\181\15\73\176\11\67\184\23\115\192\37\57\197\28\135")),
-        vehStatusWaiting = (__tsG_m("\187\232\107\168\27\94\203\18\123\184\44\51\43\51\114\227\27\147\218\68\78\244\4\163\224\83\152\83\77\154\91\99\170\19\89\195\255\115\181\35\102\212\233\132\146\51\112\227\40\147\211\67\128\67\75\141\75\203\60\166\254\79\160\226\89\175\4\97\176\209\41\129")),
-        vehStatusStale = (__tsG_m("\187\224\107\163\27\92\203\7\123\184\43\112\43\52\60\228\237\147\203\68\75\244\6\163\228\163\172\184\91\152\11\78\187\2\107\168\28\35\27\128\233\35\43\106\219\19\139\210\60\70\236\244\156\165\75\139\75\215\74\162\247\86\151\230\95\164\13\103\161\8\99\155\16\111\203\24\125\145\29\116\223\227\235\42\155\211\75\144\251\65\171\229\91\161")),
-        vehStatusDenied = (__tsG_m("\187\224\107\168\28\37\27\35\95\211\25\132\140\52\61\228\238\147\218\67\123\67\75\141\75\83\154\3\59\179\247\100\122\20\29\195\3\195\40\145\203\211\18\131\187\51\122\228\238\148\156\68\77\243\51\243\126\247\60\165\255\57\160\251\51\168\7\99\176\21\41\181\12\119\123\131\201\52\61\51\59\83\235\39\155\223\75\139\251\64\171\235\92\100\12\21\188\195\107\163\28\37\203\17\124\131\43\99")),
-        vehStatusNeedScan = (__tsG_m("\187\215\108\115\28\38\203\6\123\193\43\108\43\51\108\227\35\147\214\67\127\67\75\139\251\54\172\179\92\110\91\192\41\99")),
-        vehStatusReady = (__tsG_m("\28\115\203\35\107\235\75\115\123\182\43\113\220\229\139\209\59\117\59\155\155\213\155\163\234\83\139\3\71\180\202\100\109\19\83\45\107")),
+        vehSec = "Транспорт",
+        vehRepairBtn = "Починить авто (1000 HP)",
+        vehFlipBtn = "Перевернуть авто",
+        vehKeyInline = "Хоткей починки авто (1000 HP + кузов)",
+        vehStatusOff = "1000 HP хелпер выключен -> запусти Tools\\StartVehHelper.bat",
+        vehStatusWaiting = "Хелпер запущен · подключение к HassleOnline...",
+        vehStatusStale = "Найден старый хелпер -> запусти Tools\\StartVehHelper.bat заново",
+        vehStatusDenied = "Нет доступа к памяти -> запусти StartVehHelper.bat от Администратора",
+        vehStatusNeedScan = "Другой билд игры -> ",
+        vehStatusReady = "1000 HP готов (в памяти: ",
 
-        keysSec = (__tsG_m("\187\221\107\174\27\91\203\13\203\48\153\211\219\30\140\161\59\116\235\35\156\178\155\163\229\83\150\3\59\179\237\99\163\20\35\195\251\195\189\10\203\69\188\22\118\214\43\116\206\40\59\160\9\67\75\133\252\14\171\237\91\158\91\85\162\99\224\102\174\195\40\145\203\211\25\132\141\51\119\227\32\147\216\67\123")),
-        kmMenu = (__tsG_m("\187\225\108\117\27\93\204\211\124\142\44\53\220\239\219\66\139\147\210\67\123\243\53\164\171\84\102\4\13\180\199\179\187\255\107\168\27\96\204\225")),
-        kmPanic = (__tsG_m("\187\228\107\173\28\35\204\222\124\133\44\63\43\51\109\227\35\147\210\68\78\243\43\163\230\84\102")),
-        kmCar = (__tsG_m("\187\226\107\177\28\42\203\11\123\192\43\107\220\229\140\159\139\147\203\67\125\244\253\163\233\163\3\100\187\19\107\179\51\147\187\30\107\115\181\36\46\211\18\131\201\51\109\60")),
-        kmEsp = (__tsG_m("\187\212\108\126\28\36\204\213\124\131\44\62\219\28\219\228\237\148\158\67\135\243\44\163\230\83\144\4\11\3\128\230\59")),
-        kmAim = (__tsG_m("\187\212\108\126\28\36\204\213\124\131\44\62\219\28\219\228\237\148\158\67\135\243\44\163\230\83\144\4\11\3\11\35\187\251\107\175\27\84\203\17\124\133\43\99")),
-        kmAimHold = (__tsG_m("\187\230\107\167\27\88\204\211\123\185\43\99\219\32\139\203\59\120\59\67\91\243\51\163\231\83\140\3\73\180\189\99\155")),
-        keysResetBtn = (__tsG_m("\187\228\107\164\28\35\203\17\124\132\43\107\220\229\140\159\139\147\213\67\134\243\43\163\221\83\147\4\19\179\243")),
-        keyListen = (__tsG_m("\70\99\201\33\121\195\88")),
-        keyOff = (__tsG_m("\187\213\107\158\27\61\203\238")),
+        keysSec = "Клик -> любая клавиша · Backspace -> выкл · Esc -> отмена",
+        kmMenu = "Открыть / закрыть меню",
+        kmPanic = "Скрыть визуалы",
+        kmCar = "Починить авто (1000 HP + кузов)",
+        kmEsp = "Быстрый тумблер ESP",
+        kmAim = "Быстрый тумблер Аимбота",
+        kmAimHold = "Удержание Аимбота",
+        keysResetBtn = "Сбросить клавиши",
+        keyListen = "[ ... ]",
+        keyOff = "ВЫКЛ",
 
-        presets = (__tsG_m("\187\229\107\168\27\95\204\222\203\43\43\114\220\227\139\203\59\127\235\40\155\224\76\98\252\17\172\181\92\100\12\34\11\19\85\195\9\195\203\5\124\132\43\104\219\31\140\150\139\148\162\67\131\244\253\164\174\172")),
-        pr1 = (__tsG_m("\63\182\16\94\180\28\106\192\20")), pr2 = (__tsG_m("\46\188\253\88\189")), pr3 = (__tsG_m("\62\164\6\104\189\4")), pr4 = (__tsG_m("\50\178\7\87")), pr5 = (__tsG_m("\48\176\0\101\172\15\95")), pr6 = (__tsG_m("\49\181\10\102\191")),
-        artOnTitle = (__tsG_m("\187\231\107\177\27\96\203\17\123\181\44\62\219\28\219\227\27\148\155\68\77\67\75\143\251\56\171\240\92\113")),
-        artAlphaSl = (__tsG_m("\187\242\108\115\27\93\203\17\124\132\44\53\220\239\219\227\27\148\155\68\77\243\43")),
-        toneLbl = (__tsG_m("\187\225\108\117\28\37\203\8\123\192\43\113\219\29\219\227\41\147\213\67\136\243\43")), wt1 = (__tsG_m("\187\229\108\132\27\95\203\16\124\142\43\108")), wt2 = (__tsG_m("\187\214\108\115\27\83\204\215\123\187\44\53")), wt3 = (__tsG_m("\187\224\107\177\28\42\204\223")), wt4 = (__tsG_m("\187\212\107\177\28\35\203\7\123\193")),
-        accent = (__tsG_m("\187\211\107\173\28\41\203\8\123\192\44\53")),
-        a1 = (__tsG_m("\187\221\108\115\27\97\203\5\124\143")), a2 = (__tsG_m("\187\221\108\115\27\91\204\212\124\133\43\99\219\30\139\206")), a3 = (__tsG_m("\187\211\107\175\27\88\204\213\123\187\44\52\220\229")), a4 = (__tsG_m("\187\228\107\163\27\98\204\215\123\187\44\51")),
-        a5 = (__tsG_m("\187\219\107\170\28\38\203\15\124\131\44\54\219\23")), a6 = (__tsG_m("\187\242\107\176\28\37\203\3\124\131\44\63")), a7 = (__tsG_m("\187\233\107\171\27\83\203\16")), a8 = (__tsG_m("\187\227\107\177\27\90\203\3")),
-        rgbTitle = (__tsG_m("\61\138\221\32\27\98\203\8\124\131\43\104\219\30\139\203\59\117")),
-        rgbSpd = (__tsG_m("\187\228\107\173\27\97\204\211\123\193\44\52\220\229\140\159\139\21\98\181")),
-        optics = (__tsG_m("\187\228\108\117\27\88\203\13\123\190\43\113\43\51\115\51\59\125\235\49\155\224\76\87\251\59\171\230")),
-        blur = (__tsG_m("\187\227\107\163\27\90\203\15\124\142\44\53\219\27\139\200")), opacity = (__tsG_m("\187\226\107\174\27\97\204\213\123\192\43\113\220\228\140\149\60\79")), glow = (__tsG_m("\187\214\108\115\27\83\203\16\123\187")), scale = (__tsG_m("\187\223\107\163\28\36\204\219\124\133\43\99\219\20")), uiRound = (__tsG_m("\187\228\107\173\28\35\204\214\123\182\43\110\219\24\139\208\59\123\235\40")),
-        animTitle = (__tsG_m("\187\226\107\174\27\83\203\5\123\192\44\62\219\24\219\227\27\147\216\67\131\243\55\163\219\84\97\3\67\179\243")), sheenTitle = (__tsG_m("\187\212\107\174\27\91\203\13\203\212\220\132\141\51\112\227\37\147\214\67\123")),
-        left = (__tsG_m("\187\228\107\174\27\88\203\5\123\179")), center = (__tsG_m("\187\226\107\177\107\116\129\35\96\211\24\132\141\52\59\228\238")), right = (__tsG_m("\187\228\107\178\28\35\203\3\123\181\43\99")),
-        saveNow = (__tsG_m("\187\228\107\177\28\40\204\211\123\179\43\112\219\27\140\149\60\79")), resetAll = (__tsG_m("\187\228\107\164\28\35\203\17\124\132\43\107\220\229\140\159\139\147\205\68\76\244\12")), rebuildHud = (__tsG_m("\187\226\107\168\28\35\203\8\124\132\43\113\219\20\140\147\59\115\236\245\156\175\155\27\128\199")),
+        presets = "Темы (применяются ко всему читу)",
+        pr1 = "Tsukiyomi", pr2 = "Cyber", pr3 = "Sakura", pr4 = "Gold", pr5 = "Emerald", pr6 = "Frost",
+        artOnTitle = "Фоновый арт меню",
+        artAlphaSl = "Яркость арта",
+        toneLbl = "Оттенок окна", wt1 = "Тёмный", wt2 = "Графит", wt3 = "Ночь", wt4 = "Бордо",
+        accent = "Акцент",
+        a1 = "Кровь", a2 = "Кристалл", a3 = "Аметист", a4 = "Сапфир",
+        a5 = "Изумруд", a6 = "Янтарь", a7 = "Циан", a8 = "Роза",
+        rgbTitle = "RGB-перелив",
+        rgbSpd = "Скорость RGB",
+        optics = "Стекло и конфиг",
+        blur = "Размытие", opacity = "Плотность", glow = "Грани", scale = "Масштаб", uiRound = "Скругление",
+        animTitle = "Плавные анимации", sheenTitle = "Блик стекла",
+        left = "Слева", center = "По центру", right = "Справа",
+        saveNow = "Сохранить", resetAll = "Сбросить всё", rebuildHud = "Пересобрать HUD",
 
-        toastSaved = (__tsG_m("\187\228\107\177\28\40\204\211\123\179\43\112\219\24\139\208\59\129")),
-        toastPreset = (__tsG_m("\187\229\107\168\27\95\203\3\203\211\26\132\139\51\115\227\39\147\208\67\136\243\48\163\232\83\139")),
-        toastAimPreset = (__tsG_m("\187\226\108\115\27\88\204\212\123\184\44\53\43\51\107\227\35\147\215\67\124\243\57\164\173\83\139\83\91\162\12\19\187\251\107\175\27\88\203\16\124\148\43\112")),
-        toastEspPreset = (__tsG_m("\187\226\108\115\27\88\204\212\123\184\44\53\43\51\109\227\35\147\210\68\78\243\43\163\230\83\153\3\61\3\11\82\188\195\107\171\27\95\203\8\123\192\44\68\219\32")),
-        toastMoved = (__tsG_m("\187\226\107\177\27\90\203\11\124\137\43\107\220\242\219\227\41\147\204\67\136\243\57\163\221\83\150\3\64\179\248\99\155")),
-        toastReset = (__tsG_m("\187\228\107\164\28\35\203\17\124\139\43\104\219\32\139\209")),
-        toastFovReset = (__tsG_m("\187\233\107\168\27\96\204\213\124\131\123\132\140\51\108\228\235\147\217\68\83\243\48\163\232")),
-        toastRebuilt = (__tsG_m("\51\152\223\19\27\98\203\8\124\131\43\104\220\228\139\209\59\116\236\243\155\211\75\144")),
-        toastVehFixed = (__tsG_m("\187\221\108\118\27\90\203\17\123\181\123\131\202\51\121\228\242\147\211\67\136\243\48\163\232\163\3\3\66\179\235\99\170\20\30\196\204\116\125\35\99\35\174\39\108\213\47\105\208\43\99\216\55\147\224\69\89\229\60\167\171\179\239\99\166\20\42\19\124\211\43\131\203\75\171\220")),
-        toastVehNeedScan = (__tsG_m("\187\221\108\118\27\90\203\17\123\181\123\131\202\51\121\228\242\147\211\67\136\243\48\163\232\163\157\234\171\179\250\99\160\20\27\195\0\115\178\35\91\211\26\132\142\52\60\228\237\147\211\147\31\146\234\63\158\223\46\167\236\85\175\233\80\171\227\88\183\19\96\197\217\101\188\39")),
-        toastVehNoHelper = (__tsG_m("\187\228\107\176\27\83\204\218\123\179\43\110\219\19\219\227\34\147\203\67\138\244\254\164\172\84\93\3\67\3\143\2\90\175\14\79\158\23\92\197\31\89\192\27\83\200\39\131\208\53\73\213\44\151")),
-        toastVehFlipped = (__tsG_m("\187\211\107\165\28\37\203\17\203\211\26\131\192\52\59\227\32\147\205\68\92\244\251\163\232\84\94\4\13\179\249")),
-        toastVehNone = (__tsG_m("\187\229\108\115\27\83\203\16\124\132\43\114\219\33\140\147\60\69\59\67\136\243\48\243\251\64\171\227\91\156\11\71\187\248\107\176")),
-        toastKeyBound = (__tsG_m("\187\221\107\174\27\83\203\5\123\187\44\59\219\19\219\227\40\147\203\67\130\243\56\163\219\84\98\3\64\179\248\99\155")),
-        toastKeyReset = (__tsG_m("\187\221\107\174\27\83\203\5\123\187\44\59\219\27\219\228\236\147\204\68\75\243\57\164\179\83\144\3\72\180\198")),
+        toastSaved = "Сохранено",
+        toastPreset = "Тема применена",
+        toastAimPreset = "Пресет аимбота применён",
+        toastEspPreset = "Пресет визуалов применён",
+        toastMoved = "Позиция обновлена",
+        toastReset = "Сброшено",
+        toastFovReset = "Центр сброшен",
+        toastRebuilt = "HUD пересобран",
+        toastVehFixed = "Кузов починен (запусти StartVehHelper.bat для 1000 HP)",
+        toastVehNeedScan = "Кузов починен · перезапусти Tools\\StartVehHelper.bat",
+        toastVehNoHelper = "Сначала запусти Tools\\StartVehHelper.bat",
+        toastVehFlipped = "Авто перевёрнуто",
+        toastVehNone = "Транспорт не найден",
+        toastKeyBound = "Клавиша назначена",
+        toastKeyReset = "Клавиши сброшены",
     },
     {
-        brand = (__tsG_m("\95\182\16\94\180\28\106\192\20")), brandSub = (__tsG_m("\83\164\14\102\183\8\27\21\98\35\155\246\96\176\253\98\183\34\93\191\12\102\207\28")),
-        footer = (__tsG_m("\43\134\240\64\141\242\71\178\237\79\156\246\95\172")),
-        p1 = (__tsG_m("\44\172\8\85\186\23")),   p1s = (__tsG_m("\59\181\0\102\176\23\110\127\203\119\188\37\114\200\47\124\217\42\71\147\61\136\222\66\148\239\251\89\171\41\138\233\11\181\4\97\178")),
-        p2 = (__tsG_m("\65\172\14\104\172\15\110")),  p2s = (__tsG_m("\48\150\235\31\107\22\106\185\31\35\194\31\122\218\231\51\204\44\136\147\56\132\237\62\144\245\251\89\171\43\144\215")),
-        p3 = (__tsG_m("\65\168\3\92\174\15\96")),  p3s = (__tsG_m("\28\115\203\35\107\235\75\115\33\104\195\28\110\207\32\51\221\40\139\212\52\149\155\249\75\246\64\163\236\85\156\7\80\99\1\95\180\19")),
-        p4 = (__tsG_m("\54\168\20\85\180\17\95\198")), p4s = (__tsG_m("\61\168\253\92\185\7\27\187\26\119\198\24\132\214")),
-        p5 = (__tsG_m("\62\183\20\95\176")),    p5s = (__tsG_m("\63\171\0\96\176\22\39\115\18\111\202\21\108\207\219\131\204\47\128\231\63\136\155\249\75\230\74\161\241\76\162")),
+        brand = "tsukiyomi", brandSub = "hassle · @CUMBOL_BLACTI",
+        footer = "@CUMBOL_BLACTI",
+        p1 = "Aimbot",   p1s = "Presets, targeting, recoil & FOV ring",
+        p2 = "Visuals",  p2s = "ESP, soft glow, aim marker & HUD",
+        p3 = "Vehicle",  p3s = "1000 HP vehicle repair & separate flip",
+        p4 = "Keybinds", p4s = "Rebind hotkeys",
+        p5 = "Style",    p5s = "Themes, global palette & config",
 
-        aimPresetSec = (__tsG_m("\44\172\8\85\186\23\27\121\203\83\205\24\126\200\47\134")),
-        aimOnTitle = (__tsG_m("\48\177\252\85\183\8\27\148\20\112\189\34\127")),
-        aimPanicTitle = (__tsG_m("\54\168\0\99\107\228\100\192\203\100\190\39\116\217\32\51\226\43\132\223\48\67\227\60\143\231\64\161")),
-        aimPresetLbl = (__tsG_m("\60\184\4\86\182\195\107\197\16\118\192\39")),
-        apre1 = (__tsG_m("\51\184\8\84\185")), apre2 = (__tsG_m("\55\168\2\92\191")), apre3 = (__tsG_m("\62\183\4\86\182\28")), apre4 = (__tsG_m("\61\164\2\88")), apre5 = (__tsG_m("\62\172\7\88\185\23")),
-        aimModeLbl = (__tsG_m("\56\178\255\88")),
-        amode1 = (__tsG_m("\46\164\8\88\189\4")), amode2 = (__tsG_m("\62\172\7\88\185\23")),
-        aimHumanTitle = (__tsG_m("\51\184\8\84\185\12\117\184\29")),
-        aimFlickTitle = (__tsG_m("\62\172\7\88\185\23\27\160\20\102\205\34\56\169\39\124\206\46\59\226\57\67\199\32\109")),
-        aimWallTitle = (__tsG_m("\66\164\7\95\190\11\106\199")),
+        aimPresetSec = "Aimbot & Presets",
+        aimOnTitle = "Enable Aimbot",
+        aimPanicTitle = "Keep Aim active while hidden",
+        aimPresetLbl = "Quick preset",
+        apre1 = "Legit", apre2 = "Smooth", apre3 = "Sticky", apre4 = "Rage", apre5 = "Silent",
+        aimModeLbl = "Mode",
+        amode1 = "Camera", amode2 = "Silent",
+        aimHumanTitle = "Humanizer",
+        aimFlickTitle = "Silent Micro-Flick on LMB",
+        aimWallTitle = "Wallshot",
 
-        aimTargetSec = (__tsG_m("\63\164\13\90\176\23\100\193\18\35\129\211\98\200\28\131\218\49")),
-        aimActLbl = (__tsG_m("\44\166\15\92\193\4\111\188\26\113")), aa1 = (__tsG_m("\51\178\7\87\107\14\96\204")), aa2 = (__tsG_m("\44\175\18\84\196\22")),
-        aimHoldKeyLbl = (__tsG_m("\44\172\8\19\179\18\103\183\203\110\192\44")),
-        aimPartLbl = (__tsG_m("\45\178\9\88")), ap1 = (__tsG_m("\51\168\252\87")), ap2 = (__tsG_m("\46\171\0\102\191")), ap3 = (__tsG_m("\59\168\7\105\180\22")),
-        aimPrioLbl = (__tsG_m("\59\181\4\98\189\12\111\204")), apr1 = (__tsG_m("\46\181\10\102\190\11\92\188\29")), apr2 = (__tsG_m("\46\175\10\102\176\22\111")), apr3 = (__tsG_m("\55\178\18\88\190\23\27\155\251")),
-        aimVisTitle = (__tsG_m("\65\172\14\92\173\15\96\115\26\113\199\44")),
-        aimSmooth = (__tsG_m("\62\176\10\98\191\11\105\184\30\118")),
-        aimDead = (__tsG_m("\47\168\252\87\197\18\105\184")),
-        aimSwitchMs = (__tsG_m("\62\186\4\103\174\11\27\183\16\111\188\44")),
-        aimPredTitle = (__tsG_m("\59\181\0\87\180\6\111\188\26\113")),
-        aimPredMs = (__tsG_m("\55\168\252\87\107\23\100\192\16")),
-        wepNoRecTitle = (__tsG_m("\57\178\187\69\176\6\106\188\23")),
-        wepNoSprTitle = (__tsG_m("\57\178\187\70\187\21\96\180\15")),
+        aimTargetSec = "Targeting & Weapon",
+        aimActLbl = "Activation", aa1 = "Hold key", aa2 = "Always",
+        aimHoldKeyLbl = "Aim hold key",
+        aimPartLbl = "Bone", ap1 = "Head", ap2 = "Chest", ap3 = "Pelvis",
+        aimPrioLbl = "Priority", apr1 = "Crosshair", apr2 = "Closest", apr3 = "Lowest HP",
+        aimVisTitle = "Visible only",
+        aimSmooth = "Smoothness",
+        aimDead = "Deadzone",
+        aimSwitchMs = "Switch delay",
+        aimPredTitle = "Prediction",
+        aimPredMs = "Lead time",
+        aimHitboxTitle = "Bigger hitbox on target",
+        aimHitboxScale = "Hitbox size",
+        wepNoRecTitle = "No Recoil",
+        wepNoSprTitle = "No Spread",
 
-        fovSec = (__tsG_m("\49\146\241\19\157\12\105\186")),
-        fovDrawTitle = (__tsG_m("\62\171\10\106\107\233\74\169\203\117\196\33\114")),
-        fovHipInfTitle = (__tsG_m("\44\135\238\19\122\195\99\194\23\103\123\34\121\207\52")),
-        fovAds = (__tsG_m("\44\135\238\19\189\4\95\188\32\118")),
-        fovHip = (__tsG_m("\51\172\11\19\189\4\95\188\32\118")),
-        fovAlpha = (__tsG_m("\58\179\252\86\180\23\116")),
-        fovThick = (__tsG_m("\63\171\4\86\182\17\96\198\30")),
-        fovAutoXhTitle = (__tsG_m("\44\184\15\98\120\6\96\193\31\104\205\211\110\213\42\134\222\43\124\220\61")),
-        fovOffX = (__tsG_m("\58\169\1\102\176\23\27\171")),
-        fovOffY = (__tsG_m("\58\169\1\102\176\23\27\172")),
-        fovResetOff = (__tsG_m("\61\168\14\88\191\195\94\184\25\119\192\37")),
+        fovSec = "FOV Ring",
+        fovDrawTitle = "Show FOV ring",
+        fovHipInfTitle = "ADS / hold only",
+        fovAds = "ADS radius",
+        fovHip = "Hip radius",
+        fovAlpha = "Opacity",
+        fovThick = "Thickness",
+        fovAutoXhTitle = "Auto-center crosshair",
+        fovOffX = "Offset X",
+        fovOffY = "Offset Y",
+        fovResetOff = "Reset center",
 
-        espMainSec = (__tsG_m("\48\150\235\19\113\195\61\194\35")),
-        espOnTitle = (__tsG_m("\48\177\252\85\183\8\27\152\254\83")),
-        espPreLbl = (__tsG_m("\60\184\4\86\182\195\107\197\16\118\192\39")),
-        epre1 = (__tsG_m("\46\175\0\84\185")), epre2 = (__tsG_m("\56\172\9\92\184\4\103")), epre3 = (__tsG_m("\49\184\7\95")),
-        espStyleLbl = (__tsG_m("\45\178\19\19\190\23\116\191\16")), es1 = (__tsG_m("\46\178\13\97\176\21\110")), es2 = (__tsG_m("\49\181\252\96\176")), es3 = (__tsG_m("\57\168\10\97")), es4 = (__tsG_m("\58\169\1")),
-        espThick = (__tsG_m("\55\172\9\88\107\23\99\188\14\110\201\24\126\214")),
-        espCornerLen = (__tsG_m("\46\178\13\97\176\21\27\191\16\113\194\39\115")),
-        espRound = (__tsG_m("\61\178\16\97\175\12\105\186\203\43\169\24\122\209\228")),
-        espVisTitle = (__tsG_m("\47\172\8\19\173\8\99\188\25\103\123\42\108\207\39\134")),
+        espMainSec = "ESP & Box",
+        espOnTitle = "Enable ESP",
+        espPreLbl = "Quick preset",
+        epre1 = "Clean", epre2 = "Minimal", epre3 = "Full",
+        espStyleLbl = "Box style", es1 = "Corners", es2 = "Frame", es3 = "Neon", es4 = "Off",
+        espThick = "Line thickness",
+        espCornerLen = "Corner length",
+        espRound = "Rounding (Neon)",
+        espVisTitle = "Dim behind walls",
 
-        espGlowSec = (__tsG_m("\62\178\1\103\107\234\103\194\34")),
-        espGlowTitle = (__tsG_m("\62\178\1\103\107\10\103\194\34\35\129\211\108\208\29\124\208\49\143\147\49\140\231\63")),
-        espGlowStr = (__tsG_m("\50\175\10\106\107\22\111\197\16\113\194\39\115")),
-        espGlowRad = (__tsG_m("\50\175\10\106\107\21\92\183\20\120\206")),
-        espFillA = (__tsG_m("\52\177\9\88\189\195\97\188\23\111")),
-        espPulseTitle = (__tsG_m("\59\184\7\102\176")),
+        espGlowSec = "Soft Glow",
+        espGlowTitle = "Soft glow & ambient fill",
+        espGlowStr = "Glow strength",
+        espGlowRad = "Glow radius",
+        espFillA = "Inner fill",
+        espPulseTitle = "Pulse",
 
-        espInfoSec = (__tsG_m("\52\177\1\98\107\201\27\155\0\71")),
-        espTagStyleLbl = (__tsG_m("\55\164\253\88\183\195\110\199\36\111\192")), et1 = (__tsG_m("\63\168\19\103")), et2 = (__tsG_m("\59\172\7\95")),
-        espFont = (__tsG_m("\49\178\9\103\107\22\100\205\16")),
-        espNameTitle = (__tsG_m("\57\172\254\94\185\4\104\184\30")),
-        espIdTitle = (__tsG_m("\62\168\13\105\176\21\27\156\239")),
-        espBarsTitle = (__tsG_m("\51\147\187\25\107\228\109\192\26\120\205\211\109\196\45\134")),
-        espBarPosLbl = (__tsG_m("\45\164\13\19\190\12\95\184")), eb1 = (__tsG_m("\55\168\1\103")), eb2 = (__tsG_m("\45\178\15\103\186\16")),
-        espBarW = (__tsG_m("\45\164\13\19\194\12\95\199\19")),
-        espHpColLbl = (__tsG_m("\51\147\187\86\186\15\106\197")), eh1 = (__tsG_m("\47\188\9\84\184\12\94")), eh2 = (__tsG_m("\63\171\0\96\176")),
-        espInfoTitle = (__tsG_m("\47\172\14\103\172\17\94\184\203\43\200\220")),
-        espDist = (__tsG_m("\56\164\19\19\175\12\110\199\12\113\190\24")),
-        espArrowsTitle = (__tsG_m("\58\169\1\32\190\6\109\184\16\113\123\20\125\213\42\138\222")),
-        espArrowRad = (__tsG_m("\44\181\13\98\194\195\109\180\15\108\208\38")),
-        espTargetTitle = (__tsG_m("\44\177\4\96\172\23\96\183\203\119\188\37\114\200\47\51\216\36\141\222\48\149")),
-        aimLineTitle = (__tsG_m("\55\172\9\88\107\23\106\115\31\100\205\26\112\215")),
-        espLinesTitle = (__tsG_m("\62\177\252\99\183\12\105\184\30")),
-        wmTitle = (__tsG_m("\51\152\223\19\173\4\109\115\211\73\171\6\43\137\219\116\206\55\132\233\48\76")),
-        wp1 = (__tsG_m("\55\168\1\103")), wp2 = (__tsG_m("\61\172\2\91\191")),
+        espInfoSec = "Info & HUD",
+        espTagStyleLbl = "Label style", et1 = "Text", et2 = "Pill",
+        espFont = "Font size",
+        espNameTitle = "Nicknames",
+        espIdTitle = "Server ID",
+        espBarsTitle = "HP & Armour bars",
+        espBarPosLbl = "Bar side", eb1 = "Left", eb2 = "Bottom",
+        espBarW = "Bar width",
+        espHpColLbl = "HP color", eh1 = "Dynamic", eh2 = "Theme",
+        espInfoTitle = "Distance (m)",
+        espDist = "Max distance",
+        espArrowsTitle = "Off-screen arrows",
+        espArrowRad = "Arrow radius",
+        espTargetTitle = "Animated target marker",
+        aimLineTitle = "Line to target",
+        espLinesTitle = "Snaplines",
+        wmTitle = "HUD bar (FPS & active)",
+        wp1 = "Left", wp2 = "Right",
 
-        vehSec = (__tsG_m("\65\168\3\92\174\15\96")),
-        vehRepairBtn = (__tsG_m("\61\168\11\84\180\21\27\201\16\107\196\22\119\200\219\59\156\243\75\163\235\107\203\252")),
-        vehFlipBtn = (__tsG_m("\49\175\4\99\107\25\96\187\20\102\199\24")),
-        vehKeyInline = (__tsG_m("\61\168\11\84\180\21\27\187\26\119\198\24\132\131\227\68\155\243\75\147\19\115\155\254\75\229\74\151\4\12")),
-        vehStatusOff = (__tsG_m("\28\115\203\35\107\235\75\115\19\104\199\35\112\213\219\130\209\41\59\160\9\67\237\72\153\163\47\162\250\79\174\239\62\183\252\101\191\249\96\187\243\104\199\35\112\213\233\117\204\55")),
-        vehStatusWaiting = (__tsG_m("\51\168\7\99\176\21\27\197\32\113\201\28\121\202\219\213\34\227\124\231\63\132\222\59\148\241\66\83\255\82\91\219\76\182\14\95\176\242\105\191\20\113\192\225\57\145")),
-        vehStatusStale = (__tsG_m("\58\175\255\19\179\8\103\195\16\117\123\37\128\209\41\124\217\42\59\160\9\67\237\56\88\245\80\161\171\55\170\2\87\182\247\70\191\4\109\199\1\104\195\251\112\207\43\120\221\241\125\212\63")),
-        vehStatusDenied = (__tsG_m("\44\166\254\88\190\22\27\183\16\113\196\24\111\131\232\81\139\53\144\225\235\118\239\52\157\247\49\152\243\43\160\255\91\168\13\33\173\4\111\115\12\118\123\244\111\208\36\129\212\54\143\229\44\151\234\69")),
-        vehStatusNeedScan = (__tsG_m("\47\172\1\89\176\21\96\193\31\35\194\20\120\200\219\117\224\44\135\215\235\80\185\243")),
-        vehStatusReady = (__tsG_m("\28\115\203\35\107\235\75\115\29\104\188\23\132\131\227\124\217\227\136\216\56\146\237\76\101\163")),
+        vehSec = "Vehicle",
+        vehRepairBtn = "Repair vehicle (1000 HP)",
+        vehFlipBtn = "Flip vehicle",
+        vehKeyInline = "Repair hotkey (1000 HP + body)",
+        vehStatusOff = "1000 HP helper off -> run Tools\\StartVehHelper.bat",
+        vehStatusWaiting = "Helper running · attaching to HassleOnline...",
+        vehStatusStale = "Old helper running -> re-run Tools\\StartVehHelper.bat",
+        vehStatusDenied = "Access denied -> run StartVehHelper.bat as Administrator",
+        vehStatusNeedScan = "Different game build -> ",
+        vehStatusReady = "1000 HP ready (in memory: ",
 
-        keysSec = (__tsG_m("\46\175\4\86\182\195\40\145\203\100\201\44\43\206\32\140\139\133\210\147\13\132\222\62\158\243\60\150\240\3\104\209\11\178\1\89\107\101\178\115\240\118\190\211\56\161\219\118\204\49\126\216\55")),
-        kmMenu = (__tsG_m("\63\178\2\90\183\8\27\192\16\113\208")),
-        kmPanic = (__tsG_m("\51\172\255\88\107\25\100\198\32\100\199\38")),
-        kmCar = (__tsG_m("\61\168\11\84\180\21\27\201\16\107\196\22\119\200\219\59\156\243\75\163\235\107\203\243\86\163\61\162\239\92\100")),
-        kmEsp = (__tsG_m("\60\184\4\86\182\195\111\194\18\106\199\24\43\168\14\99")),
-        kmAim = (__tsG_m("\60\184\4\86\182\195\111\194\18\106\199\24\43\164\36\128\205\50\143")),
-        kmAimHold = (__tsG_m("\44\172\8\85\186\23\27\187\26\111\191\211\118\200\52")),
-        keysResetBtn = (__tsG_m("\61\168\14\88\191\195\102\184\36\101\196\33\111\214")),
-        keyListen = (__tsG_m("\70\99\201\33\121\195\88")),
-        keyOff = (__tsG_m("\58\137\225")),
+        keysSec = "Click -> any key · Backspace -> off · Esc -> cancel",
+        kmMenu = "Toggle menu",
+        kmPanic = "Hide visuals",
+        kmCar = "Repair vehicle (1000 HP + body)",
+        kmEsp = "Quick toggle ESP",
+        kmAim = "Quick toggle Aimbot",
+        kmAimHold = "Aimbot hold key",
+        keysResetBtn = "Reset keybinds",
+        keyListen = "[ ... ]",
+        keyOff = "OFF",
 
-        presets = (__tsG_m("\63\171\0\96\176\22\27\123\12\115\203\31\116\200\31\51\210\47\138\213\44\143\231\76\84")),
-        pr1 = (__tsG_m("\63\182\16\94\180\28\106\192\20")), pr2 = (__tsG_m("\46\188\253\88\189")), pr3 = (__tsG_m("\62\164\6\104\189\4")), pr4 = (__tsG_m("\50\178\7\87")), pr5 = (__tsG_m("\48\176\0\101\172\15\95")), pr6 = (__tsG_m("\49\181\10\102\191")),
-        artOnTitle = (__tsG_m("\56\168\9\104\107\5\92\182\22\106\205\34\128\209\31\51\204\53\143")),
-        artAlphaSl = (__tsG_m("\44\181\15\19\186\19\92\182\20\119\212")),
-        toneLbl = (__tsG_m("\66\172\9\87\186\26\27\199\26\113\192")), wt1 = (__tsG_m("\47\164\13\94")), wt2 = (__tsG_m("\50\181\252\99\179\12\111\184")), wt3 = (__tsG_m("\57\172\2\91\191")), wt4 = (__tsG_m("\66\172\9\88")),
-        accent = (__tsG_m("\44\166\254\88\185\23")),
-        a1 = (__tsG_m("\45\175\10\98\175")), a2 = (__tsG_m("\46\181\20\102\191\4\103")), a3 = (__tsG_m("\44\176\0\103\179\28\110\199")), a4 = (__tsG_m("\62\164\11\99\179\12\109\184")),
-        a5 = (__tsG_m("\48\176\0\101\172\15\95")), a6 = (__tsG_m("\44\176\253\88\189")), a7 = (__tsG_m("\46\188\252\97")), a8 = (__tsG_m("\61\178\14\88")),
-        rgbTitle = (__tsG_m("\61\138\221\19\174\28\94\191\16")),
-        rgbSpd = (__tsG_m("\61\138\221\19\190\19\96\184\15")),
-        optics = (__tsG_m("\50\175\252\102\190\195\33\115\238\114\201\25\116\202")),
-        blur = (__tsG_m("\45\175\16\101")), opacity = (__tsG_m("\58\179\252\86\180\23\116")), glow = (__tsG_m("\45\178\13\87\176\21\27\186\23\114\210")), scale = (__tsG_m("\62\166\252\95\176")), uiRound = (__tsG_m("\46\178\13\97\176\21\27\197\12\103\196\40\126")),
-        animTitle = (__tsG_m("\62\176\10\98\191\11\27\180\25\108\200\20\127\204\42\129\222")), sheenTitle = (__tsG_m("\50\175\252\102\190\195\110\187\16\104\201")),
-        left = (__tsG_m("\55\168\1\103")), center = (__tsG_m("\46\168\9\103\176\21")), right = (__tsG_m("\61\172\2\91\191")),
-        saveNow = (__tsG_m("\62\164\17\88")), resetAll = (__tsG_m("\61\168\14\88\191\195\60\191\23")), rebuildHud = (__tsG_m("\61\168\253\104\180\15\95\115\243\88\159")),
+        presets = "Themes (applied globally)",
+        pr1 = "Tsukiyomi", pr2 = "Cyber", pr3 = "Sakura", pr4 = "Gold", pr5 = "Emerald", pr6 = "Frost",
+        artOnTitle = "Menu background art",
+        artAlphaSl = "Art opacity",
+        toneLbl = "Window tone", wt1 = "Dark", wt2 = "Graphite", wt3 = "Night", wt4 = "Wine",
+        accent = "Accent",
+        a1 = "Blood", a2 = "Crystal", a3 = "Amethyst", a4 = "Sapphire",
+        a5 = "Emerald", a6 = "Amber", a7 = "Cyan", a8 = "Rose",
+        rgbTitle = "RGB cycle",
+        rgbSpd = "RGB speed",
+        optics = "Glass & Config",
+        blur = "Blur", opacity = "Opacity", glow = "Border glow", scale = "Scale", uiRound = "Corner radius",
+        animTitle = "Smooth animations", sheenTitle = "Glass sheen",
+        left = "Left", center = "Center", right = "Right",
+        saveNow = "Save", resetAll = "Reset All", rebuildHud = "Rebuild HUD",
 
-        toastSaved = (__tsG_m("\62\164\17\88\175")),
-        toastPreset = (__tsG_m("\63\171\0\96\176\195\92\195\27\111\196\24\111")),
-        toastAimPreset = (__tsG_m("\44\172\8\85\186\23\27\195\29\104\206\24\127\131\28\131\219\47\132\216\47")),
-        toastEspPreset = (__tsG_m("\65\172\14\104\172\15\27\195\29\104\206\24\127\131\28\131\219\47\132\216\47")),
-        toastMoved = (__tsG_m("\59\178\14\92\191\12\106\193\203\120\203\23\108\215\32\119")),
-        toastReset = (__tsG_m("\61\168\14\88\191")),
-        toastFovReset = (__tsG_m("\46\168\9\103\176\21\27\197\16\118\192\39")),
-        toastRebuilt = (__tsG_m("\51\152\223\19\189\8\93\200\20\111\207")),
-        toastVehFixed = (__tsG_m("\45\178\255\108\107\9\100\203\16\103\123\219\125\216\41\51\190\55\124\229\63\121\224\59\115\232\71\163\240\85\105\245\76\183\187\89\186\21\27\132\219\51\139\211\83\179\228")),
-        toastVehNeedScan = (__tsG_m("\45\178\255\108\107\9\100\203\16\103\123\117\194\131\45\120\152\53\144\225\235\119\234\66\151\246\55\134\255\68\173\7\65\168\3\59\176\15\107\184\29\49\189\20\127")),
-        toastVehNoHelper = (__tsG_m("\61\184\9\19\159\18\106\191\30\95\174\39\108\213\47\105\208\43\99\216\55\147\224\69\89\229\60\167\171\73\164\5\94\183")),
-        toastVehFlipped = (__tsG_m("\65\168\3\92\174\15\96\115\17\111\196\35\123\200\31")),
-        toastVehNone = (__tsG_m("\57\178\187\105\176\11\100\182\23\104\123\33\112\196\45\117\228")),
-        toastKeyBound = (__tsG_m("\54\168\20\19\173\18\112\193\15")),
-        toastKeyReset = (__tsG_m("\54\168\20\85\180\17\95\198\203\117\192\38\112\215")),
+        toastSaved = "Saved",
+        toastPreset = "Theme applied",
+        toastAimPreset = "Aimbot preset applied",
+        toastEspPreset = "Visual preset applied",
+        toastMoved = "Position updated",
+        toastReset = "Reset",
+        toastFovReset = "Center reset",
+        toastRebuilt = "HUD rebuilt",
+        toastVehFixed = "Body fixed (run StartVehHelper.bat for 1000 HP)",
+        toastVehNeedScan = "Body fixed · re-run Tools\\StartVehHelper.bat",
+        toastVehNoHelper = "Run Tools\\StartVehHelper.bat first",
+        toastVehFlipped = "Vehicle flipped",
+        toastVehNone = "No vehicle nearby",
+        toastKeyBound = "Key bound",
+        toastKeyReset = "Keybinds reset",
     },
 }
-local function _0x0078(_0x0079) return _0x0077[_0x0053.lang][_0x0079] or _0x0079 end
+local function tr(key) return L[S.lang][key] or key end
 
 ------------------------------------------------------------------------
 -- Геометрия макета
 ------------------------------------------------------------------------
-local _0x007a, _0x007b = 940, 600
-local _0x007c = 14
-local _0x007d = 228
-local _0x007e = 14
-local _0x007f = _0x007d - _0x007e * 2
-local _0x0080, _0x0081 = 42, 6
-local _0x0082 = _0x0080 + _0x0081
+local W, H = 940, 600
+local WIN_PAD = 14
+local SIDE_W = 228
+local SIDE_IN_PAD = 14
+local NAV_W = SIDE_W - SIDE_IN_PAD * 2
+local NAV_H, NAV_GAP = 42, 6
+local NAV_STRIDE = NAV_H + NAV_GAP
 
-local _0x0083 = _0x007a - _0x007c * 2 - _0x007d - 24 - 16
-local _0x0084 = 604
-local _0x0085, _0x0086 = 20, 18
-local _0x0087 = _0x0084 - _0x0085 * 2
-local _0x0088 = _0x0087
-local _0x0089 = 26
-local _0x008a = 20
-local _0x008b = 34
+local CONTENT_W = W - WIN_PAD * 2 - SIDE_W - 24 - 16
+local CARD_W = 604
+local CARD_PAD_X, CARD_PAD_Y = 20, 18
+local INNER_W = CARD_W - CARD_PAD_X * 2
+local SLIDER_W = INNER_W
+local KNOB_BOX = 26
+local KNOB_CORE = 20
+local CLOSE_SZ = 34
 
-local _0x008c = function() end
-local _0x008d = function() end
-local _0x008e = function() end
-local _0x008f = function() end
-local _0x0090 = function() end
-local _0x0091 = function() end
+local applyAppearance = function() end
+local placeWindow = function() end
+local syncAllSliders = function() end
+local startLoop = function() end
+local doReload = function() end
+local lastReloadChk = -10.0
+local setInputModeForMenu = function() end
+local ensureKeyRegistered = function() end
 
 ------------------------------------------------------------------------
 -- Состояние виджетов и анимаций
 ------------------------------------------------------------------------
-local _0x0092 = { failed = false }
-local _0x0093 = {}
-local _0x0094 = setmetatable({}, { __mode = (__tsG_m("\86")) })
-local _0x0095, _0x0096, _0x0097, _0x0098, _0x0099, _0x009a = {}, {}, {}, {}, {}, {}
-local _0x009b = {}
-local _0x009c = {}
-local _0x009d = nil
-local _0x009e = 0.0
-local _0x009f = false
+local ui = { failed = false }
+local texCache = {}
+local textCache = setmetatable({}, { __mode = "k" })
+local i18n, clickables, sliders, toggles, segments, accentHooks = {}, {}, {}, {}, {}, {}
+local swatchThemeLabels = {}
+local hotkeyWidgets = {}
+local rebindField = nil
+local rebindCooldown = 0.0
+local menuOpen = false
 
-local _0x00a0 = {
+local anim = {
     openT = 0,
     closing = false,
     pageT = 1,
@@ -782,30 +769,30 @@ local _0x00a0 = {
 ------------------------------------------------------------------------
 -- Загрузка ассетов (только используемые 23 PNG)
 ------------------------------------------------------------------------
-local function _0x00a1(_0x00a2)
-    local _0x00a3 = _0x0022((__tsG_m("\26\150\254\101\180\19\111\130\240\113\194\28\121\200\233\87\208\41\124\232\55\151\218\50\118\236\78\160\240\87\141\248\89\167\0\101\180\17\98\159\20\101\205\20\125\220")))
-    if not _0x00a3 then return end
-    local _0x00a4 = {
-        (__tsG_m("\98\172\9\87\186\26\90\191\16\113\206")), (__tsG_m("\98\172\9\87\186\26\90\198\19\100\191\34\130")), (__tsG_m("\94\172\255\88\173\4\109\178\23\104\201\38")), (__tsG_m("\78\164\13\87\170\15\96\193\30")),
-        (__tsG_m("\93\168\254\88\190\22\90\199\29\100\190\30")), (__tsG_m("\86\177\10\85\170\10\103\180\30\118")), (__tsG_m("\94\171\0\88\185\2\106\201\16\117\199\20\132")),
-        (__tsG_m("\80\182\11\82\178\15\106\202")), (__tsG_m("\76\181\13\98\194\2\99\200\15")), (__tsG_m("\76\172\8\82\189\8\111\188\14\111\192")), (__tsG_m("\76\172\8\82\189\8\111\188\14\111\192\18\116\209\41\120\221")),
-        (__tsG_m("\95\171\0\96\176\2\111\198\32\110\196\44\122\208\36")), (__tsG_m("\95\171\0\96\176\2\94\204\13\104\205")), (__tsG_m("\95\171\0\96\176\2\110\180\22\120\205\20")),
-        (__tsG_m("\95\171\0\96\176\2\98\194\23\103")), (__tsG_m("\95\171\0\96\176\2\96\192\16\117\188\31\111")), (__tsG_m("\95\171\0\96\176\2\97\197\26\118\207")),
-        (__tsG_m("\84\166\10\82\193\12\110\200\12\111\206")), (__tsG_m("\84\166\10\82\192\12")),
-        (__tsG_m("\84\166\10\82\178\15\92\198\30")), (__tsG_m("\84\166\10\82\174\18\105\185\20\106")), (__tsG_m("\84\166\10\82\174\15\106\198\16")), (__tsG_m("\84\166\10\82\173\21\92\193\15")),
+local function loadAssets(pc)
+    local krl = cdo("/Script/Engine.Default__KismetRenderingLibrary")
+    if not krl then return end
+    local names = {
+        "window_lens", "window_shadow", "sidebar_lens", "card_lens",
+        "recess_track", "knob_glass", "sheen_overlay",
+        "esp_glow", "arrow_hud", "aim_reticle", "aim_reticle_inner",
+        "theme_tsukiyomi", "theme_cyber", "theme_sakura",
+        "theme_gold", "theme_emerald", "theme_frost",
+        "ico_visuals", "ico_ui",
+        "ico_glass", "ico_config", "ico_close", "ico_brand",
     }
-    local _0x00a5 = _0x0061:gsub((__tsG_m("\71")), (__tsG_m("\26")))
-    if _0x00a5:sub(-1) ~= (__tsG_m("\26")) then _0x00a5 = _0x00a5 .. (__tsG_m("\26")) end
+    local baseDir = MOD_DIR:gsub("\\", "/")
+    if baseDir:sub(-1) ~= "/" then baseDir = baseDir .. "/" end
 
-    for _0x00a6, _0x00a7 in ipairs(_0x00a4) do
-        if not _0x000a(_0x0093[_0x00a7]) then
-            local _0x00a8 = _0x00a5 .. (__tsG_m("\44\182\14\88\191\22\42")) .. _0x00a7 .. (__tsG_m("\25\179\9\90"))
-            local _0x00a9 = io.open(_0x00a8, (__tsG_m("\93\165")))
-            if _0x00a9 then
-                _0x00a9:close()
+    for _, name in ipairs(names) do
+        if not valid(texCache[name]) then
+            local path = baseDir .. "Assets/" .. name .. ".png"
+            local f = io.open(path, "rb")
+            if f then
+                f:close()
                 pcall(function()
-                    local _0x00aa = _0x00a3:ImportFileAsTexture2D(_0x00a2, _0x00a8)
-                    if _0x000a(_0x00aa) then _0x0093[_0x00a7] = _0x00aa end
+                    local t = krl:ImportFileAsTexture2D(pc, path)
+                    if valid(t) then texCache[name] = t end
                 end)
             end
         end
@@ -815,1871 +802,1882 @@ end
 ------------------------------------------------------------------------
 -- UMG базовые конструкторы
 ------------------------------------------------------------------------
-local function _0x00ab(_0x00ac)
-    local _0x00ad = StaticFindObject((__tsG_m("\26\150\254\101\180\19\111\130\0\80\162\225")) .. _0x00ac)
-    if not _0x000a(_0x00ad) then error((__tsG_m("\89\178\187\72\152\234\41")) .. _0x00ac) end
-    return _0x00ad
+local function cls(name)
+    local c = StaticFindObject("/Script/UMG." .. name)
+    if not valid(c) then error("no UMG." .. name) end
+    return c
 end
 
-local function _0x00ae(_0x00af, _0x00b0) return StaticConstructObject(_0x00ab(_0x00af), _0x00b0) end
+local function new(name, outer) return StaticConstructObject(cls(name), outer) end
 
-local function _0x00b1(_0x00b2, _0x00b3)
-    if _0x0094[_0x00b2] == _0x00b3 then return end
-    _0x0094[_0x00b2] = _0x00b3
-    _0x00b2:SetText(FText(_0x00b3))
+local function setText(tb, s)
+    if textCache[tb] == s then return end
+    textCache[tb] = s
+    tb:SetText(FText(s))
 end
 
-local function _0x00b4(_0x00b5, _0x00b6)
-    pcall(function() _0x00b5:SetColorAndOpacity({ SpecifiedColor = _0x00b6, ColorUseRule = 0 }) end)
+local function setTextColor(tb, c)
+    pcall(function() tb:SetColorAndOpacity({ SpecifiedColor = c, ColorUseRule = 0 }) end)
 end
 
-local function _0x00b7(_0x00b8, _0x00b9) pcall(function() _0x00b8:SetVisibility(_0x00b9 and 0 or 1) end) end
-local function _0x00ba(_0x00bb) pcall(function() _0x00bb:SetVisibility(3) end) end
-local function _0x00bc(_0x00bd) pcall(function() _0x00bd:SetClipping(1) end) end
+local function setVisible(w, on) pcall(function() w:SetVisibility(on and 0 or 1) end) end
+local function setHitTestInvisible(w) pcall(function() w:SetVisibility(3) end) end
+local function setClipBounds(w) pcall(function() w:SetClipping(1) end) end
 
-local function _0x00be(_0x00bf, _0x00c0, _0x00c1, _0x00c2, _0x00c3, _0x00c4, _0x00c5, _0x00c6)
-    local _0x00c7 = _0x00ae((__tsG_m("\63\168\19\103\141\15\106\182\22")), _0x00bf)
-    pcall(function() _0x00c7.Font.Size = _0x00c1 end)
-    if _0x00c2 then pcall(function() _0x00c7.Font.TypefaceFontName = FName((__tsG_m("\45\178\7\87"))) end) end
-    if _0x00c5 then pcall(function() _0x00c7.Font.LetterSpacing = _0x00c5 end) end
-    if _0x00c6 then pcall(function() _0x00c7:SetAutoWrapText(true) end) end
+local function label(tree, s, size, bold, color, isKey, spacing, wrap)
+    local tb = new("TextBlock", tree)
+    pcall(function() tb.Font.Size = size end)
+    if bold then pcall(function() tb.Font.TypefaceFontName = FName("Bold") end) end
+    if spacing then pcall(function() tb.Font.LetterSpacing = spacing end) end
+    if wrap then pcall(function() tb:SetAutoWrapText(true) end) end
     pcall(function()
-        _0x00c7:SetShadowOffset({ X = 0, Y = 1 })
-        _0x00c7:SetShadowColorAndOpacity(_0x0034(_0x003f.black, 0.35))
+        tb:SetShadowOffset({ X = 0, Y = 1 })
+        tb:SetShadowColorAndOpacity(rgb(C.black, 0.35))
     end)
-    if _0x00c4 then
-        _0x0095[#_0x0095 + 1] = { _0x00c7, _0x00c0 }
-        _0x00b1(_0x00c7, _0x0078(_0x00c0))
+    if isKey then
+        i18n[#i18n + 1] = { tb, s }
+        setText(tb, tr(s))
     else
-        _0x00b1(_0x00c7, _0x00c0)
+        setText(tb, s)
     end
-    _0x00b4(_0x00c7, _0x00c3 or _0x0034(_0x003f.text))
-    return _0x00c7
+    setTextColor(tb, color or rgb(C.text))
+    return tb
 end
 
-local function _0x00c8(_0x00c9, _0x00ca, _0x00cb, _0x00cc)
-    _0x00c9.DrawAs = 4
-    local _0x00cd = _0x00c9.TintColor.SpecifiedColor
-    _0x00cd.R, _0x00cd.G, _0x00cd.B, _0x00cd.A = 1, 1, 1, 1
-    local _0x00ce = _0x00c9.OutlineSettings
-    local _0x00cf = _0x00ce.CornerRadii
-    _0x00cf.X, _0x00cf.Y, _0x00cf.Z, _0x00cf.W = _0x00ca, _0x00ca, _0x00ca, _0x00ca
-    _0x00ce.RoundingType = 0
-    if _0x00cb then
-        _0x00ce.Width = _0x00cc or 1
-        local _0x00d0 = _0x00ce.Color.SpecifiedColor
-        _0x00d0.R, _0x00d0.G, _0x00d0.B, _0x00d0.A = _0x00cb.R, _0x00cb.G, _0x00cb.B, _0x00cb.A
+local function roundBrush(br, radius, outline, width)
+    br.DrawAs = 4
+    local t = br.TintColor.SpecifiedColor
+    t.R, t.G, t.B, t.A = 1, 1, 1, 1
+    local o = br.OutlineSettings
+    local r = o.CornerRadii
+    r.X, r.Y, r.Z, r.W = radius, radius, radius, radius
+    o.RoundingType = 0
+    if outline then
+        o.Width = width or 1
+        local c = o.Color.SpecifiedColor
+        c.R, c.G, c.B, c.A = outline.R, outline.G, outline.B, outline.A
     else
-        _0x00ce.Width = 0
+        o.Width = 0
     end
 end
 
-local function _0x00d1(_0x00d2, _0x00d3, _0x00d4, _0x00d5, _0x00d6, _0x00d7)
-    local _0x00d8 = _0x00ae((__tsG_m("\45\178\13\87\176\21")), _0x00d2)
-    if _0x00d4 then pcall(_0x00c8, _0x00d8.Background, _0x00d4, _0x00d5, _0x00d7) end
-    _0x00d8:SetBrushColor(_0x00d3)
-    if _0x00d6 then
-        _0x00d8:SetPadding(_0x0027(_0x00d6[1], _0x00d6[2], _0x00d6[3], _0x00d6[4]))
+local function panel(tree, color, radius, outline, pad, width)
+    local b = new("Border", tree)
+    if radius then pcall(roundBrush, b.Background, radius, outline, width) end
+    b:SetBrushColor(color)
+    if pad then
+        b:SetPadding(margin(pad[1], pad[2], pad[3], pad[4]))
     else
-        _0x00d8:SetPadding(_0x0027(0, 0, 0, 0))
+        b:SetPadding(margin(0, 0, 0, 0))
     end
-    return _0x00d8
+    return b
 end
 
-local function _0x00d9(_0x00da, _0x00db, _0x00dc, _0x00dd)
-    local _0x00de = _0x0093[_0x00db]
-    if _0x000a(_0x00de) then
-        local _0x00df = _0x00ae((__tsG_m("\52\176\252\90\176")), _0x00da)
-        _0x00ba(_0x00df)
-        _0x00df:SetBrushFromTexture(_0x00de, false)
+local function lensImage(tree, texName, sliceFrac, alpha)
+    local tex = texCache[texName]
+    if valid(tex) then
+        local img = new("Image", tree)
+        setHitTestInvisible(img)
+        img:SetBrushFromTexture(tex, false)
         pcall(function()
-            local _0x00e0 = _0x00df.Brush
-            if _0x00dc and _0x00dc > 0 then
-                _0x00e0.DrawAs = 1
-                _0x002c(_0x00e0.Margin, _0x00dc, _0x00dc, _0x00dc, _0x00dc)
+            local br = img.Brush
+            if sliceFrac and sliceFrac > 0 then
+                br.DrawAs = 1
+                setMarginStruct(br.Margin, sliceFrac, sliceFrac, sliceFrac, sliceFrac)
             end
         end)
-        _0x00df:SetColorAndOpacity({ R = 1, G = 1, B = 1, A = _0x00dd or 1 })
-        return _0x00df, true
+        img:SetColorAndOpacity({ R = 1, G = 1, B = 1, A = alpha or 1 })
+        return img, true
     end
-    local _0x00e1 = _0x00d1(_0x00da, _0x0034(_0x003f.white, 0), 16, _0x0034(_0x003f.white, 0.18 * (_0x00dd or 1)), nil, 1)
-    _0x00ba(_0x00e1)
-    return _0x00e1, false
+    local fb = panel(tree, rgb(C.white, 0), 16, rgb(C.white, 0.18 * (alpha or 1)), nil, 1)
+    setHitTestInvisible(fb)
+    return fb, false
 end
 
-local function _0x00e2(_0x00e3, _0x00e4, _0x00e5, _0x00e6, _0x00e7)
-    local _0x00e8 = _0x0093[_0x00e4]
-    if _0x000a(_0x00e8) then
-        local _0x00e9 = _0x00ae((__tsG_m("\52\176\252\90\176")), _0x00e3)
-        _0x00ba(_0x00e9)
-        _0x00e9:SetBrushFromTexture(_0x00e8, false)
-        if _0x00e7 then _0x00e9:SetColorAndOpacity(_0x00e7) end
-        local _0x00ea = _0x00ae((__tsG_m("\62\172\21\88\141\18\115")), _0x00e3)
-        _0x00ea:SetWidthOverride(_0x00e5); _0x00ea:SetHeightOverride(_0x00e6)
-        _0x00ea:SetContent(_0x00e9)
-        _0x00ba(_0x00ea)
-        return _0x00ea, _0x00e9
+local function spriteImage(tree, texName, w, h, color)
+    local tex = texCache[texName]
+    if valid(tex) then
+        local img = new("Image", tree)
+        setHitTestInvisible(img)
+        img:SetBrushFromTexture(tex, false)
+        if color then img:SetColorAndOpacity(color) end
+        local sb = new("SizeBox", tree)
+        sb:SetWidthOverride(w); sb:SetHeightOverride(h)
+        sb:SetContent(img)
+        setHitTestInvisible(sb)
+        return sb, img
     end
-    local _0x00eb = _0x00d1(_0x00e3, _0x00e7 or _0x0034(_0x003f.white, 0.9), math.min(_0x00e5, _0x00e6) * 0.5)
-    _0x00ba(_0x00eb)
-    local _0x00ec = _0x00ae((__tsG_m("\62\172\21\88\141\18\115")), _0x00e3)
-    _0x00ec:SetWidthOverride(_0x00e5); _0x00ec:SetHeightOverride(_0x00e6)
-    _0x00ec:SetContent(_0x00eb)
-    return _0x00ec, _0x00eb
+    local fb = panel(tree, color or rgb(C.white, 0.9), math.min(w, h) * 0.5)
+    setHitTestInvisible(fb)
+    local sb = new("SizeBox", tree)
+    sb:SetWidthOverride(w); sb:SetHeightOverride(h)
+    sb:SetContent(fb)
+    return sb, fb
 end
 
-local function _0x00ed(_0x00ee, _0x00ef, _0x00f0, _0x00f1)
-    local _0x00f2 = _0x00ae((__tsG_m("\62\172\21\88\141\18\115")), _0x00ee)
-    if _0x00f0 then _0x00f2:SetWidthOverride(_0x00f0) end
-    if _0x00f1 then _0x00f2:SetHeightOverride(_0x00f1) end
-    if _0x00ef then _0x00f2:SetContent(_0x00ef) end
-    return _0x00f2
+local function sized(tree, child, w, h)
+    local sb = new("SizeBox", tree)
+    if w then sb:SetWidthOverride(w) end
+    if h then sb:SetHeightOverride(h) end
+    if child then sb:SetContent(child) end
+    return sb
 end
 
-local function _0x00f3(_0x00f4, _0x00f5, _0x00f6)
-    local _0x00f7 = _0x00ae((__tsG_m("\62\179\252\86\176\21")), _0x00f4)
-    pcall(function() _0x00f7:SetSize({ X = _0x00f5, Y = _0x00f6 }) end)
-    return _0x00f7
+local function spacer(tree, w, h)
+    local sp = new("Spacer", tree)
+    pcall(function() sp:SetSize({ X = w, Y = h }) end)
+    return sp
 end
 
-local function _0x00f8(_0x00f9, _0x00fa, _0x00fb)
-    _0x00fa:AddChildToVerticalBox(_0x00ed(_0x00f9, _0x00f3(_0x00f9, 1, _0x00fb), 1, _0x00fb))
+local function vgap(tree, vb, px)
+    vb:AddChildToVerticalBox(sized(tree, spacer(tree, 1, px), 1, px))
 end
 
-local function _0x00fc(_0x00fd, _0x00fe)
-    local _0x00ff = _0x00ae((__tsG_m("\58\185\0\101\183\4\116")), _0x00fd)
-    local _0x0100 = _0x00ff:AddChildToOverlay(_0x00fe)
-    pcall(function() _0x0100:SetHorizontalAlignment(2); _0x0100:SetVerticalAlignment(2) end)
-    return _0x00ff
+local function centered(tree, child)
+    local ov = new("Overlay", tree)
+    local s = ov:AddChildToOverlay(child)
+    pcall(function() s:SetHorizontalAlignment(2); s:SetVerticalAlignment(2) end)
+    return ov
 end
 
-local function _0x0101(_0x0102, _0x0103, _0x0104, _0x0105, _0x0106)
-    local _0x0107 = _0x0102:AddChildToOverlay(_0x0103)
-    if _0x0104 ~= nil then pcall(function() _0x0107:SetHorizontalAlignment(_0x0104) end) end
-    if _0x0105 ~= nil then pcall(function() _0x0107:SetVerticalAlignment(_0x0105) end) end
-    if _0x0106 then pcall(function() _0x0107:SetPadding(_0x0027(_0x0106[1], _0x0106[2], _0x0106[3], _0x0106[4])) end) end
-    return _0x0107
+local function overlayAdd(ov, child, halign, valign, pad)
+    local s = ov:AddChildToOverlay(child)
+    if halign ~= nil then pcall(function() s:SetHorizontalAlignment(halign) end) end
+    if valign ~= nil then pcall(function() s:SetVerticalAlignment(valign) end) end
+    if pad then pcall(function() s:SetPadding(margin(pad[1], pad[2], pad[3], pad[4])) end) end
+    return s
 end
 
-local function _0x0108(_0x0109, _0x010a, _0x010b, _0x010c, _0x010d)
-    local _0x010e = _0x0109:AddChildToHorizontalBox(_0x010a)
-    pcall(function() _0x010e:SetVerticalAlignment(_0x010d or 2) end)
-    if _0x010b then pcall(function() _0x010e:SetSize({ SizeRule = 1, Value = 1.0 }) end) end
-    if _0x010c and _0x010c ~= 0 then pcall(function() _0x010e:SetPadding(_0x0027(0, 0, _0x010c, 0)) end) end
-    return _0x010e
+local function hadd(hb, w, fill, padR, valign)
+    local s = hb:AddChildToHorizontalBox(w)
+    pcall(function() s:SetVerticalAlignment(valign or 2) end)
+    if fill then pcall(function() s:SetSize({ SizeRule = 1, Value = 1.0 }) end) end
+    if padR and padR ~= 0 then pcall(function() s:SetPadding(margin(0, 0, padR, 0)) end) end
+    return s
 end
 
-local function _0x010f(_0x0110, _0x0111, _0x0112, _0x0113, _0x0114)
-    local _0x0115 = _0x0110:AddChildToVerticalBox(_0x0111)
-    if (_0x0112 and _0x0112 ~= 0) or (_0x0113 and _0x0113 ~= 0) then
-        pcall(function() _0x0115:SetPadding(_0x0027(0, _0x0112 or 0, 0, _0x0113 or 0)) end)
+local function vadd(vb, w, top, bottom, fill)
+    local s = vb:AddChildToVerticalBox(w)
+    if (top and top ~= 0) or (bottom and bottom ~= 0) then
+        pcall(function() s:SetPadding(margin(0, top or 0, 0, bottom or 0)) end)
     end
-    if _0x0114 then pcall(function() _0x0115:SetSize({ SizeRule = 1, Value = 1.0 }) end) end
-    return _0x0115
+    if fill then pcall(function() s:SetSize({ SizeRule = 1, Value = 1.0 }) end) end
+    return s
 end
 
-local function _0x0116(_0x0117, _0x0118, _0x0119)
-    local _0x011a = _0x00ae((__tsG_m("\45\184\15\103\186\17")), _0x0117)
-    pcall(function() _0x011a.IsFocusable = false end)
+local function button(tree, radius, child)
+    local btn = new("Button", tree)
+    pcall(function() btn.IsFocusable = false end)
     pcall(function()
-        local _0x011b = _0x011a.WidgetStyle
-        for _0x011c, _0x011d in ipairs({ (__tsG_m("\57\178\13\96\172\15")), (__tsG_m("\51\178\17\88\189\8\95")), (__tsG_m("\59\181\0\102\190\8\95")), (__tsG_m("\47\172\14\84\173\15\96\183")) }) do _0x00c8(_0x011b[_0x011d], _0x0118) end
-        _0x002c(_0x011b.NormalPadding, 0, 0, 0, 0)
-        _0x002c(_0x011b.PressedPadding, 0, 0, 0, 0)
+        local st = btn.WidgetStyle
+        for _, n in ipairs({ "Normal", "Hovered", "Pressed", "Disabled" }) do roundBrush(st[n], radius) end
+        setMarginStruct(st.NormalPadding, 0, 0, 0, 0)
+        setMarginStruct(st.PressedPadding, 0, 0, 0, 0)
     end)
-    _0x011a:SetBackgroundColor(_0x0034(_0x003f.white, 0))
-    if _0x0119 then
-        local _0x011e = _0x011a:SetContent(_0x0119)
+    btn:SetBackgroundColor(rgb(C.white, 0))
+    if child then
+        local slot = btn:SetContent(child)
         pcall(function()
-            _0x011e:SetPadding(_0x0027(0, 0, 0, 0))
-            _0x011e:SetHorizontalAlignment(0)
-            _0x011e:SetVerticalAlignment(0)
+            slot:SetPadding(margin(0, 0, 0, 0))
+            slot:SetHorizontalAlignment(0)
+            slot:SetVerticalAlignment(0)
         end)
     end
-    return _0x011a
+    return btn
 end
 
-local function _0x011f(_0x0120, _0x0121, _0x0122, _0x0123, _0x0124)
-    local _0x0125 = {
-        btn = _0x0120,
-        page = _0x0121,
-        onClick = _0x0122,
-        applyAnim = _0x0123,
-        isActiveFn = _0x0124,
+local function clickable(btn, page, onClick, applyAnim, isActiveFn)
+    local c = {
+        btn = btn,
+        page = page,
+        onClick = onClick,
+        applyAnim = applyAnim,
+        isActiveFn = isActiveFn,
         hoverT = 0,
         pressT = 0,
-        activeT = _0x0124 and (_0x0124() and 1 or 0) or 0,
+        activeT = isActiveFn and (isActiveFn() and 1 or 0) or 0,
         dirty = true,
     }
-    _0x0096[#_0x0096 + 1] = _0x0125
-    return _0x0125
+    clickables[#clickables + 1] = c
+    return c
 end
 
-local function _0x0126(_0x0127)
-    if not _0x000a(_0x0092.toastText) then return end
-    _0x00b1(_0x0092.toastText, _0x0078(_0x0127))
-    _0x00a0.toastTimer = 1.6
+local function showToast(key)
+    if not valid(ui.toastText) then return end
+    setText(ui.toastText, tr(key))
+    anim.toastTimer = 1.6
 end
 
 ------------------------------------------------------------------------
 -- Компоненты UI
 ------------------------------------------------------------------------
-local function _0x0128(_0x0129, _0x012a)
-    local _0x012b = _0x00ae((__tsG_m("\58\185\0\101\183\4\116")), _0x0129)
-    local _0x012c = _0x012a or { _0x0085, _0x0086, _0x0085, _0x0086 }
+local function glassCard(tree, pad)
+    local ov = new("Overlay", tree)
+    local p = pad or { CARD_PAD_X, CARD_PAD_Y, CARD_PAD_X, CARD_PAD_Y }
 
-    local _0x012d = _0x00d1(_0x0129, _0x0034(_0x003f.card, 0.055), 16, nil, _0x012c)
-    _0x0101(_0x012b, _0x012d, 0, 0)
+    local base = panel(tree, rgb(C.card, 0.055), 16, nil, p)
+    overlayAdd(ov, base, 0, 0)
 
-    local _0x012e, _0x012f = _0x00d9(_0x0129, (__tsG_m("\78\164\13\87\170\15\96\193\30")), 36 / 256, 0.92)
-    _0x0101(_0x012b, _0x012e, 0, 0, _0x012f and { -6, -6, -6, -6 } or { 0, 0, 0, 0 })
+    local lens, isTex = lensImage(tree, "card_lens", 36 / 256, 0.92)
+    overlayAdd(ov, lens, 0, 0, isTex and { -6, -6, -6, -6 } or { 0, 0, 0, 0 })
 
-    local _0x0130 = _0x00ae((__tsG_m("\65\168\13\103\180\6\92\191\237\114\211")), _0x0129)
-    _0x012d:SetContent(_0x0130)
+    local vb = new("VerticalBox", tree)
+    base:SetContent(vb)
 
-    _0x009a[#_0x009a + 1] = function()
-        local _0x0131 = _0x0060()
-        local _0x0132 = _0x0012(0.04 + (_0x0053.opacity - 20) * 0.0007, 0.035, 0.095)
-        _0x012d:SetBrushColor(_0x0034(_0x003f.card, _0x0132))
-        if _0x012f then _0x012e:SetColorAndOpacity({ R = 1, G = 1, B = 1, A = 0.42 + 0.58 * _0x0131 }) end
+    accentHooks[#accentHooks + 1] = function()
+        local g = glowMul()
+        local lift = clamp(0.04 + (S.opacity - 20) * 0.0007, 0.035, 0.095)
+        base:SetBrushColor(rgb(C.card, lift))
+        if isTex then lens:SetColorAndOpacity({ R = 1, G = 1, B = 1, A = 0.42 + 0.58 * g }) end
     end
 
-    return _0x00ed(_0x0129, _0x012b, _0x0084, nil), _0x0130
+    return sized(tree, ov, CARD_W, nil), vb
 end
 
-local function _0x0133(_0x0134, _0x0135, _0x0136)
-    local _0x0137 = _0x00ae((__tsG_m("\51\178\13\92\197\18\105\199\12\111\157\34\131")), _0x0134)
-    _0x0108(_0x0137, _0x00be(_0x0134, _0x0135, 13, true, _0x0034(_0x003f.text), true, 15), true)
-    if _0x0136 then _0x0108(_0x0137, _0x0136) end
-    return _0x0137
+local function sectionHeader(tree, key, rightWidget)
+    local hb = new("HorizontalBox", tree)
+    hadd(hb, label(tree, key, 13, true, rgb(C.text), true, 15), true)
+    if rightWidget then hadd(hb, rightWidget) end
+    return hb
 end
 
-local function _0x0138(_0x0139, _0x013a, _0x013b, _0x013c, _0x013d)
-    local _0x013e = _0x00ae((__tsG_m("\58\185\0\101\183\4\116")), _0x0139)
-    _0x00ba(_0x013e)
-    local _0x013f = _0x00d1(_0x0139, _0x0034(_0x003f.white, _0x013c or 0.16), _0x013d or 9, _0x0034(_0x003f.white, 0.22), nil, 1.0)
-    _0x00ba(_0x013f)
-    _0x0101(_0x013e, _0x00ed(_0x0139, _0x013f, _0x013a, _0x013b), 0, 0)
-    return _0x013e, _0x013f
+local function buildGlassCapsule(tree, w, h, fillAlpha, radius)
+    local ov = new("Overlay", tree)
+    setHitTestInvisible(ov)
+    local fill = panel(tree, rgb(C.white, fillAlpha or 0.16), radius or 9, rgb(C.white, 0.22), nil, 1.0)
+    setHitTestInvisible(fill)
+    overlayAdd(ov, sized(tree, fill, w, h), 0, 0)
+    return ov, fill
 end
 
-local function _0x0140(_0x0141, _0x0142, _0x0143, _0x0144, _0x0145, _0x0146, _0x0147)
-    local _0x0148 = 3
-    local _0x0149 = #_0x0145
-    local _0x014a = math.floor((_0x0143 - _0x0148 * 2) / _0x0149)
-    local _0x014b = _0x014a * _0x0149 + _0x0148 * 2
-    local _0x014c = _0x0144 - _0x0148 * 2
+local function segmentedControl(tree, page, totalW, height, items, getIdx, onSelect)
+    local padIn = 3
+    local count = #items
+    local segW = math.floor((totalW - padIn * 2) / count)
+    local exactW = segW * count + padIn * 2
+    local segH = height - padIn * 2
 
-    local _0x014d = _0x00ae((__tsG_m("\58\185\0\101\183\4\116")), _0x0141)
+    local ov = new("Overlay", tree)
 
-    local _0x014e = _0x00d1(_0x0141, _0x0034(_0x003f.recess, 0.42), 12, _0x0034(_0x003f.white, 0.09), nil, 1.0)
-    _0x0101(_0x014d, _0x00ed(_0x0141, _0x014e, _0x014b, _0x0144), 1, 2)
+    local trackBase = panel(tree, rgb(C.recess, 0.42), 12, rgb(C.white, 0.09), nil, 1.0)
+    overlayAdd(ov, sized(tree, trackBase, exactW, height), 1, 2)
 
-    local _0x014f = _0x0012(_0x0146(), 1, _0x0149)
-    local _0x0150, _0x0151 = _0x0138(_0x0141, _0x014a, _0x014c, 0.16, 9)
-    local _0x0152 = (_0x014f - 1) * _0x014a
-    pcall(function() _0x0150:SetRenderTranslation({ X = _0x0152, Y = 0 }) end)
-    _0x0101(_0x014d, _0x00ed(_0x0141, _0x0150, _0x014a, _0x014c), 1, 2, { _0x0148, 0, 0, 0 })
+    local cur = clamp(getIdx(), 1, count)
+    local capOv, capFill = buildGlassCapsule(tree, segW, segH, 0.16, 9)
+    local startX = (cur - 1) * segW
+    pcall(function() capOv:SetRenderTranslation({ X = startX, Y = 0 }) end)
+    overlayAdd(ov, sized(tree, capOv, segW, segH), 1, 2, { padIn, 0, 0, 0 })
 
-    _0x009a[#_0x009a + 1] = function()
-        local _0x0153 = _0x0056()
-        local _0x0154 = _0x0058(_0x0153.pillAlpha + 0.14)
-        _0x0151:SetBrushColor(_0x0037(_0x0034(_0x003f.white, 0.10), _0x0154, (_0x0053.accent == 2 and _0x0053.ui_rgb == 0) and 0.28 or 0.78))
+    accentHooks[#accentHooks + 1] = function()
+        local th = curTheme()
+        local acc = accent(th.pillAlpha + 0.14)
+        capFill:SetBrushColor(mixColor(rgb(C.white, 0.10), acc, (S.accent == 2 and S.ui_rgb == 0) and 0.28 or 0.78))
         pcall(function()
-            local _0x0155 = _0x0151.Background.OutlineSettings.Color.SpecifiedColor
-            local _0x0156 = _0x0058(0.55)
-            _0x0155.R, _0x0155.G, _0x0155.B, _0x0155.A = _0x0156.R, _0x0156.G, _0x0156.B, 0.55
+            local oc = capFill.Background.OutlineSettings.Color.SpecifiedColor
+            local a = accent(0.55)
+            oc.R, oc.G, oc.B, oc.A = a.R, a.G, a.B, 0.55
         end)
     end
 
-    local _0x0157 = _0x00ae((__tsG_m("\51\178\13\92\197\18\105\199\12\111\157\34\131")), _0x0141)
-    _0x0101(_0x014d, _0x0157, 1, 2, { _0x0148, 0, 0, 0 })
+    local hb = new("HorizontalBox", tree)
+    overlayAdd(ov, hb, 1, 2, { padIn, 0, 0, 0 })
 
-    for _0x0158, _0x0159 in ipairs(_0x0145) do
-        local _0x015a = _0x00be(_0x0141, _0x0159.key, 12, true, _0x0034(_0x003f.text2), _0x0159.isKey ~= false)
-        pcall(function() _0x015a:SetRenderTransformPivot({ X = 0.5, Y = 0.5 }) end)
-        local _0x015b = _0x0116(_0x0141, 9, _0x00ed(_0x0141, _0x00fc(_0x0141, _0x015a), _0x014a, _0x014c))
-        _0x0108(_0x0157, _0x00ed(_0x0141, _0x015b, _0x014a, _0x014c))
+    for idx, it in ipairs(items) do
+        local txt = label(tree, it.key, 12, true, rgb(C.text2), it.isKey ~= false)
+        pcall(function() txt:SetRenderTransformPivot({ X = 0.5, Y = 0.5 }) end)
+        local btn = button(tree, 9, sized(tree, centered(tree, txt), segW, segH))
+        hadd(hb, sized(tree, btn, segW, segH))
 
-        _0x011f(_0x015b, _0x0142, function()
-            _0x0147(_0x0158)
-        end, function(_0x015c, _0x015d, _0x015e)
-            _0x00b4(_0x015a, _0x0037(_0x0034(_0x003f.muted), _0x0034(_0x003f.text), math.max(_0x015e, _0x015c * 0.7)))
-            local _0x015f = 1.0 - 0.03 * _0x015d
-            pcall(function() _0x015a:SetRenderScale({ X = _0x015f, Y = _0x015f }) end)
-        end, function() return _0x0146() == _0x0158 end)
+        clickable(btn, page, function()
+            onSelect(idx)
+        end, function(h, pr, a)
+            setTextColor(txt, mixColor(rgb(C.muted), rgb(C.text), math.max(a, h * 0.7)))
+            local sc = 1.0 - 0.03 * pr
+            pcall(function() txt:SetRenderScale({ X = sc, Y = sc }) end)
+        end, function() return getIdx() == idx end)
     end
 
-    _0x0099[#_0x0099 + 1] = {
-        pill = _0x0150,
-        page = _0x0142,
-        segW = _0x014a,
-        count = _0x0149,
-        getIdx = _0x0146,
-        x = _0x0152,
+    segments[#segments + 1] = {
+        pill = capOv,
+        page = page,
+        segW = segW,
+        count = count,
+        getIdx = getIdx,
+        x = startX,
         vel = 0,
     }
 
-    return _0x00ed(_0x0141, _0x014d, _0x014b, _0x0144)
+    return sized(tree, ov, exactW, height)
 end
 
-local function _0x0160(_0x0161, _0x0162, _0x0163, _0x0164, _0x0165)
-    local _0x0166 = _0x00ae((__tsG_m("\51\178\13\92\197\18\105\199\12\111\157\34\131")), _0x0161)
-    for _0x0167 = 1, #_0x0163 do
-        local _0x0168 = _0x0163[_0x0167].hex
-        local _0x0169 = _0x00ae((__tsG_m("\58\185\0\101\183\4\116")), _0x0161)
-        _0x00ba(_0x0169)
-        local _0x016a = _0x00d1(_0x0161, _0x0034(_0x003f.white, 0), 16, _0x0034(_0x003f.white, 0), nil, 2.0)
-        _0x00ba(_0x016a)
-        local _0x016b  = _0x00d1(_0x0161, _0x0034(_0x0168, 1.0), 11, _0x0034(_0x003f.white, 0.25), nil, 1.0)
-        _0x00ba(_0x016b)
-        _0x0101(_0x0169, _0x00ed(_0x0161, _0x016a, 32, 32), 2, 2)
-        _0x0101(_0x0169, _0x00ed(_0x0161, _0x016b, 22, 22), 2, 2)
+local function colorPickerRow(tree, page, items, getIdx, onSelect)
+    local row = new("HorizontalBox", tree)
+    for i = 1, #items do
+        local hex = items[i].hex
+        local ov = new("Overlay", tree)
+        setHitTestInvisible(ov)
+        local ring = panel(tree, rgb(C.white, 0), 16, rgb(C.white, 0), nil, 2.0)
+        setHitTestInvisible(ring)
+        local orb  = panel(tree, rgb(hex, 1.0), 11, rgb(C.white, 0.25), nil, 1.0)
+        setHitTestInvisible(orb)
+        overlayAdd(ov, sized(tree, ring, 32, 32), 2, 2)
+        overlayAdd(ov, sized(tree, orb, 22, 22), 2, 2)
 
-        local _0x016c = _0x0116(_0x0161, 16, _0x00ed(_0x0161, _0x0169, 32, 32))
-        pcall(function() _0x016c:SetRenderTransformPivot({ X = 0.5, Y = 0.5 }) end)
-        _0x0108(_0x0166, _0x00ed(_0x0161, _0x016c, 32, 32), false, _0x0167 < #_0x0163 and 6 or 0)
+        local btn = button(tree, 16, sized(tree, ov, 32, 32))
+        pcall(function() btn:SetRenderTransformPivot({ X = 0.5, Y = 0.5 }) end)
+        hadd(row, sized(tree, btn, 32, 32), false, i < #items and 6 or 0)
 
-        _0x011f(_0x016c, _0x0162, function()
-            _0x0165(_0x0167)
-        end, function(_0x016d, _0x016e, _0x016f)
+        clickable(btn, page, function()
+            onSelect(i)
+        end, function(h, pr, a)
             pcall(function()
-                local _0x0170 = _0x016a.Background.OutlineSettings.Color.SpecifiedColor
-                _0x0170.R, _0x0170.G, _0x0170.B, _0x0170.A = 1, 1, 1, 0.95 * _0x016f + 0.30 * _0x016d * (1 - _0x016f)
-                _0x016b:SetBrushColor(_0x0034(_0x0168, 0.84 + 0.16 * math.max(_0x016f, _0x016d)))
-                local _0x0171 = 1.0 + 0.09 * _0x016d + 0.06 * _0x016f - 0.08 * _0x016e
-                _0x016c:SetRenderScale({ X = _0x0171, Y = _0x0171 })
+                local oc = ring.Background.OutlineSettings.Color.SpecifiedColor
+                oc.R, oc.G, oc.B, oc.A = 1, 1, 1, 0.95 * a + 0.30 * h * (1 - a)
+                orb:SetBrushColor(rgb(hex, 0.84 + 0.16 * math.max(a, h)))
+                local sc = 1.0 + 0.09 * h + 0.06 * a - 0.08 * pr
+                btn:SetRenderScale({ X = sc, Y = sc })
             end)
-        end, function() return _0x0164() == _0x0167 end)
+        end, function() return getIdx() == i end)
     end
-    return _0x0166
+    return row
 end
 
-local function _0x0172(_0x0173, _0x0174)
-    local _0x0175 = _0x00ae((__tsG_m("\51\178\13\92\197\18\105\199\12\111\157\34\131")), _0x0173)
-    local _0x0176 = _0x0160(_0x0173, _0x0174, _0x0041,
-        function() return _0x0053.accent end,
-        function(_0x0177)
-            _0x0053.accent = _0x0177
-            _0x0053.ui_rgb = 0
-            for _0x0178, _0x0179 in ipairs(_0x0098) do _0x0179.dirty = true end
-            _0x008c()
-            _0x006d()
-            _0x0126((__tsG_m("\95\178\252\102\191\246\92\201\16\103")))
+local function swatchRow(tree, page)
+    local outer = new("HorizontalBox", tree)
+    local row = colorPickerRow(tree, page, THEMES,
+        function() return S.accent end,
+        function(i)
+            S.accent = i
+            S.ui_rgb = 0
+            for _, tg in ipairs(toggles) do tg.dirty = true end
+            applyAppearance()
+            saveSettings()
+            showToast("toastSaved")
         end)
-    _0x0108(_0x0175, _0x0176, true)
+    hadd(outer, row, true)
 
-    local _0x017a = _0x00d1(_0x0173, _0x0034(_0x003f.white, 0.08), 10, _0x0034(_0x003f.white, 0.16), { 12, 5, 12, 5 }, 1.0)
-    local _0x017b = _0x00be(_0x0173, _0x0078(_0x0056().key), 11.5, true, _0x0034(_0x003f.text))
-    _0x017a:SetContent(_0x017b)
-    _0x009b[#_0x009b + 1] = _0x017b
-    _0x0108(_0x0175, _0x017a)
-    return _0x0175
+    local tagBg = panel(tree, rgb(C.white, 0.08), 10, rgb(C.white, 0.16), { 12, 5, 12, 5 }, 1.0)
+    local tagTxt = label(tree, tr(curTheme().key), 11.5, true, rgb(C.text))
+    tagBg:SetContent(tagTxt)
+    swatchThemeLabels[#swatchThemeLabels + 1] = tagTxt
+    hadd(outer, tagBg)
+    return outer
 end
 
-local function _0x017c(_0x017d)
-    if _0x009d == _0x017d then return _0x0078((__tsG_m("\86\168\20\63\180\22\111\184\25"))) end
-    local _0x017e = _0x0053[_0x017d]
-    if not _0x017e or _0x017e == (__tsG_m("\57\146\233\56")) then return _0x0078((__tsG_m("\86\168\20\66\177\9"))) end
-    local _0x017f = _0x0050[_0x017e]
-    return _0x017f and _0x017f.lbl or tostring(_0x017e)
+local function keyDisplayText(field)
+    if rebindField == field then return tr("keyListen") end
+    local id = S[field]
+    if not id or id == "NONE" then return tr("keyOff") end
+    local k = KEY_BY_ID[id]
+    return k and k.lbl or tostring(id)
 end
 
-local function _0x0180()
-    for _0x0181, _0x0182 in ipairs(_0x009c) do
-        local _0x0183 = (_0x009d == _0x0182.field)
-        pcall(_0x00b1, _0x0182.tb, _0x017c(_0x0182.field))
+local function refreshAllHotkeyLabels()
+    for _, hw in ipairs(hotkeyWidgets) do
+        local isCap = (rebindField == hw.field)
+        pcall(setText, hw.tb, keyDisplayText(hw.field))
         pcall(function()
-            _0x0182.bg:SetBrushColor(_0x0183 and _0x0058(0.30) or _0x0034(_0x003f.white, 0.07))
-            local _0x0184 = _0x0182.bg.Background.OutlineSettings.Color.SpecifiedColor
-            if _0x0183 then
-                local _0x0185 = _0x0058(0.95)
-                _0x0184.R, _0x0184.G, _0x0184.B, _0x0184.A = _0x0185.R, _0x0185.G, _0x0185.B, 0.95
+            hw.bg:SetBrushColor(isCap and accent(0.30) or rgb(C.white, 0.07))
+            local oc = hw.bg.Background.OutlineSettings.Color.SpecifiedColor
+            if isCap then
+                local a = accent(0.95)
+                oc.R, oc.G, oc.B, oc.A = a.R, a.G, a.B, 0.95
             else
-                _0x0184.R, _0x0184.G, _0x0184.B, _0x0184.A = 1, 1, 1, 0.16
+                oc.R, oc.G, oc.B, oc.A = 1, 1, 1, 0.16
             end
         end)
     end
 end
 
-local function _0x0186(_0x0187, _0x0188, _0x0189, _0x018a)
-    local _0x018b = _0x00ae((__tsG_m("\51\178\13\92\197\18\105\199\12\111\157\34\131")), _0x0187)
-    _0x0108(_0x018b, _0x00be(_0x0187, _0x0189, 12.5, false, _0x0034(_0x003f.text2), true), true, 14)
+local function hotkeyRow(tree, page, titleKey, field)
+    local hb = new("HorizontalBox", tree)
+    hadd(hb, label(tree, titleKey, 12.5, false, rgb(C.text2), true), true, 14)
 
-    local _0x018c = _0x00d1(_0x0187, _0x0034(_0x003f.white, 0.07), 8, _0x0034(_0x003f.white, 0.16), { 10, 4, 10, 4 }, 1.2)
-    _0x00ba(_0x018c)
-    local _0x018d = _0x00be(_0x0187, _0x017c(_0x018a), 11, true, _0x0034(_0x003f.text))
-    _0x00ba(_0x018d)
-    _0x018c:SetContent(_0x00fc(_0x0187, _0x018d))
+    local capBg = panel(tree, rgb(C.white, 0.07), 8, rgb(C.white, 0.16), { 10, 4, 10, 4 }, 1.2)
+    setHitTestInvisible(capBg)
+    local capTb = label(tree, keyDisplayText(field), 11, true, rgb(C.text))
+    setHitTestInvisible(capTb)
+    capBg:SetContent(centered(tree, capTb))
 
-    local _0x018e = _0x0116(_0x0187, 8, _0x00ed(_0x0187, _0x018c, 96, 28))
-    _0x0108(_0x018b, _0x00ed(_0x0187, _0x018e, 96, 28))
+    local btn = button(tree, 8, sized(tree, capBg, 96, 28))
+    hadd(hb, sized(tree, btn, 96, 28))
 
-    _0x009c[#_0x009c + 1] = { field = _0x018a, bg = _0x018c, tb = _0x018d }
+    hotkeyWidgets[#hotkeyWidgets + 1] = { field = field, bg = capBg, tb = capTb }
 
-    _0x011f(_0x018e, _0x0188, function()
-        if _0x009d == _0x018a then
-            _0x009d = nil
-            _0x0090(false)
+    clickable(btn, page, function()
+        if rebindField == field then
+            rebindField = nil
+            setInputModeForMenu(false)
         else
-            _0x009d = _0x018a
-            _0x009e = (_0x0020() or 0.0) + 0.22
-            _0x0090(true)
+            rebindField = field
+            rebindCooldown = (clockNow() or 0.0) + 0.22
+            setInputModeForMenu(true)
         end
-        _0x0180()
-    end, function(_0x018f, _0x0190)
-        if _0x009d ~= _0x018a then
-            _0x018c:SetBrushColor(_0x0037(_0x0034(_0x003f.white, 0.07), _0x0034(_0x003f.white, 0.14), _0x018f))
+        refreshAllHotkeyLabels()
+    end, function(h, pr)
+        if rebindField ~= field then
+            capBg:SetBrushColor(mixColor(rgb(C.white, 0.07), rgb(C.white, 0.14), h))
         end
-        local _0x0191 = 1.0 - 0.04 * _0x0190
-        pcall(function() _0x018e:SetRenderScale({ X = _0x0191, Y = _0x0191 }) end)
+        local sc = 1.0 - 0.04 * pr
+        pcall(function() btn:SetRenderScale({ X = sc, Y = sc }) end)
     end)
 
-    local _0x0192 = _0x00d1(_0x0187, _0x0034(_0x003f.white, 0), 8, nil, { 4, 3, 4, 3 })
-    _0x0192:SetContent(_0x018b)
-    return _0x0192
+    local wrap = panel(tree, rgb(C.white, 0), 8, nil, { 4, 3, 4, 3 })
+    wrap:SetContent(hb)
+    return wrap
 end
 
-local function _0x0193(_0x0194, _0x0195, _0x0196, _0x0197, _0x0198)
-    local _0x0199 = _0x00ae((__tsG_m("\51\178\13\92\197\18\105\199\12\111\157\34\131")), _0x0194)
-    _0x0108(_0x0199, _0x00be(_0x0194, _0x0196, 12.5, true, _0x0034(_0x003f.text), true), true, 16)
+local function toggleRow(tree, page, titleKey, getOn, setOn)
+    local hb = new("HorizontalBox", tree)
+    hadd(hb, label(tree, titleKey, 12.5, true, rgb(C.text), true), true, 16)
 
-    local _0x019a, _0x019b = 50, 28
-    local _0x019c = _0x00ae((__tsG_m("\58\185\0\101\183\4\116")), _0x0194)
-    _0x00ba(_0x019c)
-    pcall(function() _0x019c:SetRenderTransformPivot({ X = 0.5, Y = 0.5 }) end)
+    local swW, swH = 50, 28
+    local swOv = new("Overlay", tree)
+    setHitTestInvisible(swOv)
+    pcall(function() swOv:SetRenderTransformPivot({ X = 0.5, Y = 0.5 }) end)
 
-    local _0x019d = _0x00d1(_0x0194, _0x0034(_0x003f.recess, 0.45), 14)
-    _0x00ba(_0x019d)
-    _0x0101(_0x019c, _0x00ed(_0x0194, _0x019d, _0x019a, _0x019b), 0, 0)
+    local track = panel(tree, rgb(C.recess, 0.45), 14)
+    setHitTestInvisible(track)
+    overlayAdd(swOv, sized(tree, track, swW, swH), 0, 0)
 
-    local _0x019e = _0x00d9(_0x0194, (__tsG_m("\93\168\254\88\190\22\90\199\29\100\190\30")), 16 / 128, 0.75)
-    _0x0101(_0x019c, _0x019e, 0, 0)
+    local trackRim = lensImage(tree, "recess_track", 16 / 128, 0.75)
+    overlayAdd(swOv, trackRim, 0, 0)
 
-    local _0x019f = _0x00e2(_0x0194, (__tsG_m("\86\177\10\85\170\10\103\180\30\118")), 28, 28, _0x0034(_0x003f.white, 1))
-    local _0x01a0 = _0x0197() and 1 or 0
-    pcall(function() _0x019f:SetRenderTranslation({ X = _0x01a0 * 22, Y = 0 }) end)
-    _0x0101(_0x019c, _0x019f, 1, 2)
+    local knobBox = spriteImage(tree, "knob_glass", 28, 28, rgb(C.white, 1))
+    local initT = getOn() and 1 or 0
+    pcall(function() knobBox:SetRenderTranslation({ X = initT * 22, Y = 0 }) end)
+    overlayAdd(swOv, knobBox, 1, 2)
 
-    _0x0108(_0x0199, _0x00ed(_0x0194, _0x019c, _0x019a, _0x019b))
+    hadd(hb, sized(tree, swOv, swW, swH))
 
-    local _0x01a1 = _0x00d1(_0x0194, _0x0034(_0x003f.white, 0), 10, nil, { 4, 4, 4, 4 })
-    _0x01a1:SetContent(_0x0199)
-    local _0x01a2 = _0x0116(_0x0194, 10, _0x01a1)
+    local rowWrap = panel(tree, rgb(C.white, 0), 10, nil, { 4, 4, 4, 4 })
+    rowWrap:SetContent(hb)
+    local btn = button(tree, 10, rowWrap)
 
-    local _0x01a3 = {
-        page = _0x0195,
-        getOn = _0x0197,
-        track = _0x019d,
-        knob = _0x019f,
-        t = _0x01a0,
+    local item = {
+        page = page,
+        getOn = getOn,
+        track = track,
+        knob = knobBox,
+        t = initT,
         dirty = true,
     }
-    _0x0098[#_0x0098 + 1] = _0x01a3
-    _0x009a[#_0x009a + 1] = function() _0x01a3.dirty = true end
+    toggles[#toggles + 1] = item
+    accentHooks[#accentHooks + 1] = function() item.dirty = true end
 
-    _0x011f(_0x01a2, _0x0195, function()
-        _0x0198(not _0x0197())
-        _0x01a3.dirty = true
-    end, function(_0x01a4, _0x01a5)
-        _0x01a1:SetBrushColor(_0x0034(_0x003f.white, 0.035 * _0x01a4))
-        local _0x01a6 = 1.0 - 0.04 * _0x01a5
-        pcall(function() _0x019c:SetRenderScale({ X = _0x01a6, Y = _0x01a6 }) end)
+    clickable(btn, page, function()
+        setOn(not getOn())
+        item.dirty = true
+    end, function(h, pr)
+        rowWrap:SetBrushColor(rgb(C.white, 0.035 * h))
+        local sc = 1.0 - 0.04 * pr
+        pcall(function() swOv:SetRenderScale({ X = sc, Y = sc }) end)
     end)
 
-    return _0x01a2
+    return btn
 end
 
-local function _0x01a7(_0x01a8)
+local function styleInvisibleNativeSlider(sl)
     pcall(function()
-        local _0x01a9 = _0x01a8.WidgetStyle
-        _0x01a9.BarThickness = 6
-        for _0x01aa, _0x01ab in ipairs({ (__tsG_m("\57\178\13\96\172\15\61\180\29\76\200\20\114\200")), (__tsG_m("\51\178\17\88\189\8\95\149\12\117\164\32\108\202\32")), (__tsG_m("\47\172\14\84\173\15\96\183\237\100\205\252\120\196\34\120")) }) do
-            _0x00c8(_0x01a9[_0x01ab], 3)
-            _0x01a9[_0x01ab].TintColor.SpecifiedColor.A = 0
+        local st = sl.WidgetStyle
+        st.BarThickness = 6
+        for _, n in ipairs({ "NormalBarImage", "HoveredBarImage", "DisabledBarImage" }) do
+            roundBrush(st[n], 3)
+            st[n].TintColor.SpecifiedColor.A = 0
         end
-        for _0x01ac, _0x01ad in ipairs({ (__tsG_m("\57\178\13\96\172\15\79\187\32\112\189\252\120\196\34\120")), (__tsG_m("\51\178\17\88\189\8\95\167\19\120\200\21\84\208\28\122\208")), (__tsG_m("\47\172\14\84\173\15\96\183\255\107\208\32\109\172\40\116\210\40")) }) do
-            _0x00c8(_0x01a9[_0x01ad], 10)
-            _0x01a9[_0x01ad].TintColor.SpecifiedColor.A = 0
-            _0x01a9[_0x01ad].ImageSize.X, _0x01a9[_0x01ad].ImageSize.Y = _0x008a, _0x008a
+        for _, n in ipairs({ "NormalThumbImage", "HoveredThumbImage", "DisabledThumbImage" }) do
+            roundBrush(st[n], 10)
+            st[n].TintColor.SpecifiedColor.A = 0
+            st[n].ImageSize.X, st[n].ImageSize.Y = KNOB_CORE, KNOB_CORE
         end
     end)
     pcall(function()
-        _0x01a8:SetSliderBarColor({ R = 0, G = 0, B = 0, A = 0 })
-        _0x01a8:SetSliderHandleColor({ R = 0, G = 0, B = 0, A = 0 })
+        sl:SetSliderBarColor({ R = 0, G = 0, B = 0, A = 0 })
+        sl:SetSliderHandleColor({ R = 0, G = 0, B = 0, A = 0 })
     end)
 end
 
-local function _0x01ae(_0x01af, _0x01b0, _0x01b1, _0x01b2, _0x01b3, _0x01b4, _0x01b5, _0x01b6, _0x01b7)
-    local _0x01b8 = _0x00ae((__tsG_m("\65\168\13\103\180\6\92\191\237\114\211")), _0x01af)
+local function sliderRow(tree, page, key, min, max, step, get, set, fmt)
+    local vb = new("VerticalBox", tree)
 
-    local _0x01b9 = _0x00ae((__tsG_m("\51\178\13\92\197\18\105\199\12\111\157\34\131")), _0x01af)
-    _0x0108(_0x01b9, _0x00be(_0x01af, _0x01b1, 12.5, false, _0x0034(_0x003f.text2), true), true)
-    local _0x01ba = _0x00be(_0x01af, (__tsG_m("")), 12.5, true, _0x0034(_0x003f.text))
-    _0x0108(_0x01b9, _0x01ba)
-    _0x010f(_0x01b8, _0x01b9)
-    _0x00f8(_0x01af, _0x01b8, 6)
+    local top = new("HorizontalBox", tree)
+    hadd(top, label(tree, key, 12.5, false, rgb(C.text2), true), true)
+    local val = label(tree, "", 12.5, true, rgb(C.text))
+    hadd(top, val)
+    vadd(vb, top)
+    vgap(tree, vb, 6)
 
-    local _0x01bb = _0x00ae((__tsG_m("\58\185\0\101\183\4\116")), _0x01af)
+    local ov = new("Overlay", tree)
 
-    local _0x01bc = _0x00d1(_0x01af, _0x0034(_0x003f.recess, 0.48), 3, _0x0034(_0x003f.white, 0.10), nil, 1)
-    _0x00ba(_0x01bc)
-    _0x0101(_0x01bb, _0x00ed(_0x01af, _0x01bc, _0x0088, 6), 0, 2)
+    local groove = panel(tree, rgb(C.recess, 0.48), 3, rgb(C.white, 0.10), nil, 1)
+    setHitTestInvisible(groove)
+    overlayAdd(ov, sized(tree, groove, SLIDER_W, 6), 0, 2)
 
-    local _0x01bd = _0x01b5()
-    local _0x01be = (_0x01b3 > _0x01b2) and _0x0012((_0x01bd - _0x01b2) / (_0x01b3 - _0x01b2), 0, 1) or 0
-    local _0x01bf = _0x00d1(_0x01af, _0x0058(0.92), 3)
-    _0x00ba(_0x01bf)
-    local _0x01c0 = math.max(6, _0x01be * (_0x0088 - _0x008a) + _0x008a * 0.5)
-    local _0x01c1 = _0x00ed(_0x01af, _0x01bf, _0x01c0, 6)
-    _0x00ba(_0x01c1)
-    _0x0101(_0x01bb, _0x01c1, 1, 2)
+    local cur = get()
+    local initPct = (max > min) and clamp((cur - min) / (max - min), 0, 1) or 0
+    local fillBar = panel(tree, accent(0.92), 3)
+    setHitTestInvisible(fillBar)
+    local initFillW = math.max(6, initPct * (SLIDER_W - KNOB_CORE) + KNOB_CORE * 0.5)
+    local fillBox = sized(tree, fillBar, initFillW, 6)
+    setHitTestInvisible(fillBox)
+    overlayAdd(ov, fillBox, 1, 2)
 
-    local _0x01c2 = _0x00e2(_0x01af, (__tsG_m("\86\177\10\85\170\10\103\180\30\118")), _0x0089, _0x0089, _0x0034(_0x003f.white, 1))
+    local knobBox = spriteImage(tree, "knob_glass", KNOB_BOX, KNOB_BOX, rgb(C.white, 1))
     pcall(function()
-        _0x01c2:SetRenderTransformPivot({ X = 0.5, Y = 0.5 })
-        _0x01c2:SetRenderTranslation({ X = _0x01be * (_0x0088 - _0x008a) - 3, Y = 0 })
+        knobBox:SetRenderTransformPivot({ X = 0.5, Y = 0.5 })
+        knobBox:SetRenderTranslation({ X = initPct * (SLIDER_W - KNOB_CORE) - 3, Y = 0 })
     end)
-    _0x0101(_0x01bb, _0x01c2, 1, 2)
+    overlayAdd(ov, knobBox, 1, 2)
 
-    local _0x01c3 = _0x00ae((__tsG_m("\62\175\4\87\176\21")), _0x01af)
-    _0x01a7(_0x01c3)
-    _0x01c3:SetMinValue(_0x01b2); _0x01c3:SetMaxValue(_0x01b3); _0x01c3:SetStepSize(_0x01b4)
-    _0x01c3:SetValue(_0x01bd)
-    _0x0101(_0x01bb, _0x00ed(_0x01af, _0x01c3, _0x0088, 26), 0, 2)
+    local sl = new("Slider", tree)
+    styleInvisibleNativeSlider(sl)
+    sl:SetMinValue(min); sl:SetMaxValue(max); sl:SetStepSize(step)
+    sl:SetValue(cur)
+    overlayAdd(ov, sized(tree, sl, SLIDER_W, 26), 0, 2)
 
-    _0x010f(_0x01b8, _0x00ed(_0x01af, _0x01bb, _0x0088, 26))
+    vadd(vb, sized(tree, ov, SLIDER_W, 26))
 
-    _0x0097[#_0x0097 + 1] = {
-        slider = _0x01c3,
-        fillBox = _0x01c1,
-        fillBar = _0x01bf,
-        knob = _0x01c2,
-        get = _0x01b5,
-        set = _0x01b6,
-        label = _0x01ba,
-        fmt = _0x01b7,
-        page = _0x01b0,
-        min = _0x01b2,
-        max = _0x01b3,
-        last = _0x01bd,
-        visPct = _0x01be,
+    sliders[#sliders + 1] = {
+        slider = sl,
+        fillBox = fillBox,
+        fillBar = fillBar,
+        knob = knobBox,
+        get = get,
+        set = set,
+        label = val,
+        fmt = fmt,
+        page = page,
+        min = min,
+        max = max,
+        last = cur,
+        visPct = initPct,
         hoverT = 0,
     }
 
-    _0x009a[#_0x009a + 1] = function()
-        _0x01bf:SetBrushColor((_0x0053.accent == 2 and _0x0053.ui_rgb == 0) and _0x0034((__tsG_m("\48\117\224\56\145\233")), 0.92) or _0x0058(0.92))
+    accentHooks[#accentHooks + 1] = function()
+        fillBar:SetBrushColor((S.accent == 2 and S.ui_rgb == 0) and rgb("E2EEFF", 0.92) or accent(0.92))
     end
 
-    _0x00b1(_0x01ba, _0x01b7(_0x01bd))
-    return _0x01b8
+    setText(val, fmt(cur))
+    return vb
 end
 
-local function _0x01c4(_0x01c5, _0x01c6, _0x01c7, _0x01c8, _0x01c9)
-    local _0x01ca = _0x00ae((__tsG_m("\58\185\0\101\183\4\116")), _0x01c5)
-    local _0x01cb = _0x00d1(_0x01c5, _0x0034(_0x003f.white, _0x01c9 and 0.12 or 0.06), 11, _0x0034(_0x003f.white, 0.16), { 18, 10, 18, 10 }, 1.0)
-    local _0x01cc = _0x00be(_0x01c5, _0x01c7, 12.5, true, _0x0034(_0x003f.text), true)
-    _0x01cb:SetContent(_0x00fc(_0x01c5, _0x01cc))
-    _0x0101(_0x01ca, _0x01cb, 0, 0)
+local function glassActionBtn(tree, page, key, onClick, isPrimary)
+    local ov = new("Overlay", tree)
+    local bg = panel(tree, rgb(C.white, isPrimary and 0.12 or 0.06), 11, rgb(C.white, 0.16), { 18, 10, 18, 10 }, 1.0)
+    local txt = label(tree, key, 12.5, true, rgb(C.text), true)
+    bg:SetContent(centered(tree, txt))
+    overlayAdd(ov, bg, 0, 0)
 
-    local _0x01cd = _0x0116(_0x01c5, 11, _0x01ca)
-    pcall(function() _0x01cd:SetRenderTransformPivot({ X = 0.5, Y = 0.5 }) end)
+    local btn = button(tree, 11, ov)
+    pcall(function() btn:SetRenderTransformPivot({ X = 0.5, Y = 0.5 }) end)
 
-    _0x011f(_0x01cd, _0x01c6, _0x01c8, function(_0x01ce, _0x01cf)
-        local _0x01d0 = _0x01c9
-            and _0x0037(_0x0034(_0x003f.white, 0.12), _0x0058(0.30), _0x0053.accent == 2 and 0.25 or 0.72)
-            or _0x0034(_0x003f.white, 0.06)
-        local _0x01d1 = _0x01c9
-            and _0x0037(_0x0034(_0x003f.white, 0.20), _0x0058(0.44), _0x0053.accent == 2 and 0.30 or 0.78)
-            or _0x0034(_0x003f.white, 0.14)
-        _0x01cb:SetBrushColor(_0x0037(_0x01d0, _0x01d1, _0x01ce))
+    clickable(btn, page, onClick, function(h, pr)
+        local baseCol = isPrimary
+            and mixColor(rgb(C.white, 0.12), accent(0.30), S.accent == 2 and 0.25 or 0.72)
+            or rgb(C.white, 0.06)
+        local hovCol = isPrimary
+            and mixColor(rgb(C.white, 0.20), accent(0.44), S.accent == 2 and 0.30 or 0.78)
+            or rgb(C.white, 0.14)
+        bg:SetBrushColor(mixColor(baseCol, hovCol, h))
         pcall(function()
-            local _0x01d2 = _0x01cb.Background.OutlineSettings.Color.SpecifiedColor
-            local _0x01d3 = _0x01c9 and _0x0058(0.55 + 0.35 * _0x01ce) or _0x0034(_0x003f.white, 0.16 + 0.18 * _0x01ce)
-            _0x01d2.R, _0x01d2.G, _0x01d2.B, _0x01d2.A = _0x01d3.R, _0x01d3.G, _0x01d3.B, _0x01d3.A
+            local oc = bg.Background.OutlineSettings.Color.SpecifiedColor
+            local a = isPrimary and accent(0.55 + 0.35 * h) or rgb(C.white, 0.16 + 0.18 * h)
+            oc.R, oc.G, oc.B, oc.A = a.R, a.G, a.B, a.A
         end)
-        local _0x01d4 = 1.0 + 0.015 * _0x01ce - 0.03 * _0x01cf
-        pcall(function() _0x01cd:SetRenderScale({ X = _0x01d4, Y = _0x01d4 }) end)
+        local sc = 1.0 + 0.015 * h - 0.03 * pr
+        pcall(function() btn:SetRenderScale({ X = sc, Y = sc }) end)
     end)
 
-    return _0x01cd
+    return btn
 end
 
 ------------------------------------------------------------------------
 -- Страницы меню
 ------------------------------------------------------------------------
-local _0x01d5 = {
-    { key = (__tsG_m("\91\116")), tex = (__tsG_m("\84\166\10\82\192\12"))      },
-    { key = (__tsG_m("\91\117")), tex = (__tsG_m("\84\166\10\82\193\12\110\200\12\111\206")) },
-    { key = (__tsG_m("\91\118")), tex = (__tsG_m("\84\166\10\82\173\21\92\193\15"))   },
-    { key = (__tsG_m("\91\119")), tex = (__tsG_m("\84\166\10\82\174\18\105\185\20\106"))  },
-    { key = (__tsG_m("\91\120")), tex = (__tsG_m("\84\166\10\82\178\15\92\198\30"))   },
+local PAGES = {
+    { key = "p1", tex = "ico_ui"      },
+    { key = "p2", tex = "ico_visuals" },
+    { key = "p3", tex = "ico_brand"   },
+    { key = "p4", tex = "ico_config"  },
+    { key = "p5", tex = "ico_glass"   },
 }
 
-local _0x01d6 = {
-    { key = (__tsG_m("\91\181\204")), art = (__tsG_m("\95\171\0\96\176\2\111\198\32\110\196\44\122\208\36")), accent = 1, wintone = 4, blur = 52, opacity = 74, glow = 82, ui_round = 18 },
-    { key = (__tsG_m("\91\181\205")), art = (__tsG_m("\95\171\0\96\176\2\94\204\13\104\205")),     accent = 7, wintone = 3, blur = 44, opacity = 78, glow = 88, ui_round = 12 },
-    { key = (__tsG_m("\91\181\206")), art = (__tsG_m("\95\171\0\96\176\2\110\180\22\120\205\20")),    accent = 8, wintone = 1, blur = 58, opacity = 62, glow = 80, ui_round = 22 },
-    { key = (__tsG_m("\91\181\207")), art = (__tsG_m("\95\171\0\96\176\2\98\194\23\103")),      accent = 6, wintone = 2, blur = 36, opacity = 84, glow = 76, ui_round = 14 },
-    { key = (__tsG_m("\91\181\208")), art = (__tsG_m("\95\171\0\96\176\2\96\192\16\117\188\31\111")),   accent = 5, wintone = 1, blur = 46, opacity = 74, glow = 84, ui_round = 16 },
-    { key = (__tsG_m("\91\181\209")), art = (__tsG_m("\95\171\0\96\176\2\97\197\26\118\207")),     accent = 2, wintone = 1, blur = 68, opacity = 36, glow = 92, ui_round = 24 },
+local PRESETS = {
+    { key = "pr1", art = "theme_tsukiyomi", accent = 1, wintone = 4, blur = 52, opacity = 74, glow = 82, ui_round = 18 },
+    { key = "pr2", art = "theme_cyber",     accent = 7, wintone = 3, blur = 44, opacity = 78, glow = 88, ui_round = 12 },
+    { key = "pr3", art = "theme_sakura",    accent = 8, wintone = 1, blur = 58, opacity = 62, glow = 80, ui_round = 22 },
+    { key = "pr4", art = "theme_gold",      accent = 6, wintone = 2, blur = 36, opacity = 84, glow = 76, ui_round = 14 },
+    { key = "pr5", art = "theme_emerald",   accent = 5, wintone = 1, blur = 46, opacity = 74, glow = 84, ui_round = 16 },
+    { key = "pr6", art = "theme_frost",     accent = 2, wintone = 1, blur = 68, opacity = 36, glow = 92, ui_round = 24 },
 }
 
-local _0x01d7 = {
-    { key = (__tsG_m("\76\179\13\88\124")), mode = 1, human = 1, smooth = 7.0, dead = 11, fov = 75,  sw = 200, vis = 1, act = 1, flick = 0, wall = 0 },
-    { key = (__tsG_m("\76\179\13\88\125")), mode = 1, human = 1, smooth = 4.5, dead = 7,  fov = 105, sw = 120, vis = 1, act = 1, flick = 0, wall = 0 },
-    { key = (__tsG_m("\76\179\13\88\126")), mode = 1, human = 0, smooth = 1.8, dead = 3,  fov = 145, sw = 40,  vis = 0, act = 1, flick = 0, wall = 0 },
-    { key = (__tsG_m("\76\179\13\88\127")), mode = 1, human = 0, smooth = 0.5, dead = 0,  fov = 300, sw = 0,   vis = 0, act = 2, flick = 0, wall = 1 },
-    { key = (__tsG_m("\76\179\13\88\128")), mode = 2, human = 0, smooth = 2.0, dead = 0,  fov = 120, sw = 0,   vis = 0, act = 1, flick = 1, wall = 0 },
+local AIM_PRESETS = {
+    -- ladder: legit (safest) -> rage, plus silent. Each preset fully configures the aim.
+    { key = "apre1", mode = 1, human = 1, smooth = 8.0, dead = 12, fov = 65,  sw = 220, vis = 1, act = 1, flick = 0, wall = 0, part = 2, prio = 1, pred = 1, pred_ms = 55 },
+    { key = "apre2", mode = 1, human = 1, smooth = 5.0, dead = 8,  fov = 100, sw = 140, vis = 1, act = 1, flick = 0, wall = 0, part = 1, prio = 1, pred = 1, pred_ms = 75 },
+    { key = "apre3", mode = 1, human = 0, smooth = 2.2, dead = 3,  fov = 150, sw = 60,  vis = 1, act = 1, flick = 0, wall = 0, part = 1, prio = 1, pred = 1, pred_ms = 90 },
+    { key = "apre4", mode = 1, human = 0, smooth = 0.5, dead = 0,  fov = 360, sw = 0,   vis = 0, act = 2, flick = 0, wall = 1, part = 1, prio = 2, pred = 1, pred_ms = 110 },
+    { key = "apre5", mode = 2, human = 0, smooth = 1.5, dead = 0,  fov = 140, sw = 0,   vis = 0, act = 1, flick = 1, wall = 0, part = 1, prio = 1, pred = 1, pred_ms = 100 },
 }
 
-local _0x01d8 = {
-    { key = (__tsG_m("\80\179\13\88\124")), style = 1, glow = 1, gStr = 65, gRad = 12, pulse = 1, fill = 7,  bars = 1, name = 1, id = 1, info = 1, arrows = 1, target = 1, lines = 0, tag = 1 },
-    { key = (__tsG_m("\80\179\13\88\125")), style = 1, glow = 0, gStr = 40, gRad = 10, pulse = 0, fill = 0,  bars = 1, name = 1, id = 0, info = 1, arrows = 0, target = 1, lines = 0, tag = 1 },
-    { key = (__tsG_m("\80\179\13\88\126")), style = 3, glow = 1, gStr = 85, gRad = 15, pulse = 1, fill = 12, bars = 1, name = 1, id = 1, info = 1, arrows = 1, target = 1, lines = 1, tag = 2 },
+local ESP_PRESETS = {
+    { key = "epre1", style = 1, glow = 1, gStr = 65, gRad = 12, pulse = 1, fill = 7,  bars = 1, name = 1, id = 1, info = 1, arrows = 1, target = 1, lines = 0, tag = 1 },
+    { key = "epre2", style = 1, glow = 0, gStr = 40, gRad = 10, pulse = 0, fill = 0,  bars = 1, name = 1, id = 0, info = 1, arrows = 0, target = 1, lines = 0, tag = 1 },
+    { key = "epre3", style = 3, glow = 1, gStr = 85, gRad = 15, pulse = 1, fill = 12, bars = 1, name = 1, id = 1, info = 1, arrows = 1, target = 1, lines = 1, tag = 2 },
 }
 
-local function _0x01d9(_0x01da)
-    local _0x01db = _0x00d1(_0x01da, _0x0034(_0x003f.white, 0.07), 0)
-    _0x00ba(_0x01db)
-    return _0x00ed(_0x01da, _0x01db, nil, 1)
+local function makeDivider(tree)
+    local div = panel(tree, rgb(C.white, 0.07), 0)
+    setHitTestInvisible(div)
+    return sized(tree, div, nil, 1)
 end
 
 -- TAB 1: АИМБОТ + КРУГ FOV
-local function _0x01dc(_0x01dd, _0x01de, _0x01df)
-    local _0x01e0, _0x01e1 = _0x0128(_0x01dd)
-    _0x010f(_0x01e1, _0x0133(_0x01dd, (__tsG_m("\76\172\8\67\189\8\110\184\31\86\192\22"))))
-    _0x00f8(_0x01dd, _0x01e1, 8)
-    _0x010f(_0x01e1, _0x0193(_0x01dd, _0x01df, (__tsG_m("\76\172\8\66\185\247\100\199\23\104")),
-        function() return _0x0053.aim_on == 1 end,
-        function(_0x01e2) _0x0053.aim_on = _0x01e2 and 1 or 0; _0x006d(); _0x008f() end))
-    _0x00f8(_0x01dd, _0x01e1, 4)
-    _0x010f(_0x01e1, _0x0193(_0x01dd, _0x01df, (__tsG_m("\76\172\8\67\172\17\100\182\255\108\207\31\112")),
-        function() return _0x0053.aim_on_panic == 1 end,
-        function(_0x01e3) _0x0053.aim_on_panic = _0x01e3 and 1 or 0; _0x006d() end))
-    _0x00f8(_0x01dd, _0x01e1, 10)
-    _0x010f(_0x01e1, _0x00be(_0x01dd, (__tsG_m("\76\172\8\67\189\8\110\184\31\79\189\31")), 11.5, true, _0x0034(_0x003f.muted), true))
-    _0x00f8(_0x01dd, _0x01e1, 6)
-    _0x010f(_0x01e1, _0x0140(_0x01dd, _0x01df, _0x0087, 34, _0x01d7,
-        function() return _0x0053.aim_preset end,
-        function(_0x01e4)
-            local _0x01e5 = _0x01d7[_0x01e4]
-            _0x0053.aim_preset = _0x01e4
-            _0x0053.aim_mode = _0x01e5.mode; _0x0053.aim_human = _0x01e5.human; _0x0053.aim_smooth = _0x01e5.smooth
-            _0x0053.aim_dead = _0x01e5.dead; _0x0053.fov_ads = _0x01e5.fov; _0x0053.aim_switch_ms = _0x01e5.sw
-            _0x0053.aim_vis = _0x01e5.vis; _0x0053.aim_act = _0x01e5.act; _0x0053.aim_silent_flick = _0x01e5.flick; _0x0053.aim_wallshot = _0x01e5.wall
-            _0x0002.applyWeaponMods(_0x0053)
-            _0x008e()
-            for _0x01e6, _0x01e7 in ipairs(_0x0098) do _0x01e7.dirty = true end
-            _0x006d(); _0x0126((__tsG_m("\95\178\252\102\191\228\100\192\251\117\192\38\112\215")))
+local function buildAimbot(tree, vb, page)
+    local c1, v1 = glassCard(tree)
+    vadd(v1, sectionHeader(tree, "aimPresetSec"))
+    vgap(tree, v1, 8)
+    vadd(v1, toggleRow(tree, page, "aimOnTitle",
+        function() return S.aim_on == 1 end,
+        function(on) S.aim_on = on and 1 or 0; saveSettings(); startLoop() end))
+    vgap(tree, v1, 4)
+    vadd(v1, toggleRow(tree, page, "aimPanicTitle",
+        function() return S.aim_on_panic == 1 end,
+        function(on) S.aim_on_panic = on and 1 or 0; saveSettings() end))
+    vgap(tree, v1, 10)
+    vadd(v1, label(tree, "aimPresetLbl", 11.5, true, rgb(C.muted), true))
+    vgap(tree, v1, 6)
+    vadd(v1, segmentedControl(tree, page, INNER_W, 34, AIM_PRESETS,
+        function() return S.aim_preset end,
+        function(idx)
+            local p = AIM_PRESETS[idx]
+            S.aim_preset = idx
+            S.aim_mode = p.mode; S.aim_human = p.human; S.aim_smooth = p.smooth
+            S.aim_dead = p.dead; S.fov_ads = p.fov; S.aim_switch_ms = p.sw
+            S.aim_vis = p.vis; S.aim_act = p.act; S.aim_silent_flick = p.flick; S.aim_wallshot = p.wall
+            S.aim_part = p.part; S.aim_prio = p.prio; S.aim_pred = p.pred; S.aim_pred_ms = p.pred_ms
+            CheatCore.applyWeaponMods(S)
+            syncAllSliders()
+            for _, tg in ipairs(toggles) do tg.dirty = true end
+            saveSettings(); showToast("toastAimPreset")
         end))
-    _0x00f8(_0x01dd, _0x01e1, 10)
-    _0x010f(_0x01e1, _0x00be(_0x01dd, (__tsG_m("\76\172\8\64\186\7\96\159\13\111")), 11.5, true, _0x0034(_0x003f.muted), true))
-    _0x00f8(_0x01dd, _0x01e1, 6)
-    _0x010f(_0x01e1, _0x0140(_0x01dd, _0x01df, _0x0087, 32,
-        { { key = (__tsG_m("\76\176\10\87\176\212")) }, { key = (__tsG_m("\76\176\10\87\176\213")) } },
-        function() return _0x0053.aim_mode end,
-        function(_0x01e8) _0x0053.aim_mode = _0x01e8; _0x006d() end))
-    _0x00f8(_0x01dd, _0x01e1, 8)
-    _0x010f(_0x01e1, _0x0193(_0x01dd, _0x01df, (__tsG_m("\76\172\8\59\192\16\92\193\255\108\207\31\112")),
-        function() return _0x0053.aim_human == 1 end,
-        function(_0x01e9) _0x0053.aim_human = _0x01e9 and 1 or 0; _0x006d() end))
-    _0x00f8(_0x01dd, _0x01e1, 4)
-    _0x010f(_0x01e1, _0x0193(_0x01dd, _0x01df, (__tsG_m("\76\172\8\57\183\12\94\190\255\108\207\31\112")),
-        function() return _0x0053.aim_silent_flick == 1 end,
-        function(_0x01ea) _0x0053.aim_silent_flick = _0x01ea and 1 or 0; _0x006d() end))
-    _0x00f8(_0x01dd, _0x01e1, 4)
-    _0x010f(_0x01e1, _0x0193(_0x01dd, _0x01df, (__tsG_m("\76\172\8\74\172\15\103\167\20\119\199\24")),
-        function() return _0x0053.aim_wallshot == 1 end,
-        function(_0x01eb) _0x0053.aim_wallshot = _0x01eb and 1 or 0; _0x0002.applyWeaponMods(_0x0053); _0x006d() end))
-    _0x010f(_0x01de, _0x01e0)
+    vgap(tree, v1, 10)
+    vadd(v1, label(tree, "aimModeLbl", 11.5, true, rgb(C.muted), true))
+    vgap(tree, v1, 6)
+    vadd(v1, segmentedControl(tree, page, INNER_W, 32,
+        { { key = "amode1" }, { key = "amode2" } },
+        function() return S.aim_mode end,
+        function(idx) S.aim_mode = idx; saveSettings() end))
+    vgap(tree, v1, 8)
+    vadd(v1, toggleRow(tree, page, "aimHumanTitle",
+        function() return S.aim_human == 1 end,
+        function(on) S.aim_human = on and 1 or 0; saveSettings() end))
+    vgap(tree, v1, 4)
+    vadd(v1, toggleRow(tree, page, "aimFlickTitle",
+        function() return S.aim_silent_flick == 1 end,
+        function(on) S.aim_silent_flick = on and 1 or 0; saveSettings() end))
+    vgap(tree, v1, 4)
+    vadd(v1, toggleRow(tree, page, "aimWallTitle",
+        function() return S.aim_wallshot == 1 end,
+        function(on) S.aim_wallshot = on and 1 or 0; CheatCore.applyWeaponMods(S); saveSettings() end))
+    vadd(vb, c1)
 
-    _0x00f8(_0x01dd, _0x01de, 14)
+    vgap(tree, vb, 14)
 
-    local _0x01ec, _0x01ed = _0x0128(_0x01dd)
-    _0x010f(_0x01ed, _0x0133(_0x01dd, (__tsG_m("\76\172\8\71\172\21\98\184\31\86\192\22"))))
-    _0x00f8(_0x01dd, _0x01ed, 10)
-    _0x010f(_0x01ed, _0x00be(_0x01dd, (__tsG_m("\76\172\8\52\174\23\71\181\23")), 11.5, true, _0x0034(_0x003f.muted), true))
-    _0x00f8(_0x01dd, _0x01ed, 6)
-    _0x010f(_0x01ed, _0x0140(_0x01dd, _0x01df, _0x0087, 32,
-        { { key = (__tsG_m("\76\164\204")) }, { key = (__tsG_m("\76\164\205")) } },
-        function() return _0x0053.aim_act end,
-        function(_0x01ee) _0x0053.aim_act = _0x01ee; _0x006d() end))
-    _0x00f8(_0x01dd, _0x01ed, 6)
-    _0x010f(_0x01ed, _0x0186(_0x01dd, _0x01df, (__tsG_m("\76\172\8\59\186\15\95\158\16\124\167\21\119")), (__tsG_m("\86\168\20\82\172\12\104\178\19\114\199\23"))))
-    _0x00f8(_0x01dd, _0x01ed, 10)
-    _0x010f(_0x01ed, _0x00be(_0x01dd, (__tsG_m("\76\172\8\67\172\21\111\159\13\111")), 11.5, true, _0x0034(_0x003f.muted), true))
-    _0x00f8(_0x01dd, _0x01ed, 6)
-    _0x010f(_0x01ed, _0x0140(_0x01dd, _0x01df, _0x0087, 32,
-        { { key = (__tsG_m("\76\179\204")) }, { key = (__tsG_m("\76\179\205")) }, { key = (__tsG_m("\76\179\206")) } },
-        function() return _0x0053.aim_part end,
-        function(_0x01ef) _0x0053.aim_part = _0x01ef; _0x006d() end))
-    _0x00f8(_0x01dd, _0x01ed, 10)
-    _0x010f(_0x01ed, _0x00be(_0x01dd, (__tsG_m("\76\172\8\67\189\12\106\159\13\111")), 11.5, true, _0x0034(_0x003f.muted), true))
-    _0x00f8(_0x01dd, _0x01ed, 6)
-    _0x010f(_0x01ed, _0x0140(_0x01dd, _0x01df, _0x0087, 32,
-        { { key = (__tsG_m("\76\179\13\36")) }, { key = (__tsG_m("\76\179\13\37")) }, { key = (__tsG_m("\76\179\13\38")) } },
-        function() return _0x0053.aim_prio end,
-        function(_0x01f0) _0x0053.aim_prio = _0x01f0; _0x006d() end))
-    _0x00f8(_0x01dd, _0x01ed, 8)
-    _0x010f(_0x01ed, _0x01d9(_0x01dd))
-    _0x00f8(_0x01dd, _0x01ed, 8)
-    _0x010f(_0x01ed, _0x01ae(_0x01dd, _0x01df, (__tsG_m("\76\172\8\70\184\18\106\199\19")), 0.5, 10.0, 0.5,
-        function() return _0x0053.aim_smooth end, function(_0x01f1) _0x0053.aim_smooth = _0x01f1 end,
-        function(_0x01f2) return string.format((__tsG_m("\16\113\204\89")), _0x01f2) end))
-    _0x00f8(_0x01dd, _0x01ed, 10)
-    _0x010f(_0x01ed, _0x01ae(_0x01dd, _0x01df, (__tsG_m("\76\172\8\55\176\4\95")), 0, 40, 1,
-        function() return _0x0053.aim_dead end, function(_0x01f3) _0x0053.aim_dead = _0x01f3 end,
-        function(_0x01f4) return string.format((__tsG_m("\16\167\187\99\195")), math.floor(_0x01f4 + 0.5)) end))
-    _0x00f8(_0x01dd, _0x01ed, 10)
-    _0x010f(_0x01ed, _0x01ae(_0x01dd, _0x01df, (__tsG_m("\76\172\8\70\194\12\111\182\19\80\206")), 0, 400, 20,
-        function() return _0x0053.aim_switch_ms end, function(_0x01f5) _0x0053.aim_switch_ms = _0x01f5 end,
-        function(_0x01f6) return string.format((__tsG_m("\16\167\187\96\190")), math.floor(_0x01f6 + 0.5)) end))
-    _0x00f8(_0x01dd, _0x01ed, 8)
-    _0x010f(_0x01ed, _0x0193(_0x01dd, _0x01df, (__tsG_m("\76\172\8\73\180\22\79\188\31\111\192")),
-        function() return _0x0053.aim_vis == 1 end,
-        function(_0x01f7) _0x0053.aim_vis = _0x01f7 and 1 or 0; _0x006d() end))
-    _0x00f8(_0x01dd, _0x01ed, 4)
-    _0x010f(_0x01ed, _0x0193(_0x01dd, _0x01df, (__tsG_m("\76\172\8\67\189\8\95\167\20\119\199\24")),
-        function() return _0x0053.aim_pred == 1 end,
-        function(_0x01f8) _0x0053.aim_pred = _0x01f8 and 1 or 0; _0x006d() end))
-    _0x00f8(_0x01dd, _0x01ed, 8)
-    _0x010f(_0x01ed, _0x01ae(_0x01dd, _0x01df, (__tsG_m("\76\172\8\67\189\8\95\160\30")), 0, 300, 5,
-        function() return _0x0053.aim_pred_ms end, function(_0x01f9) _0x0053.aim_pred_ms = _0x01f9 end,
-        function(_0x01fa) return string.format((__tsG_m("\16\167\187\96\190")), math.floor(_0x01fa + 0.5)) end))
-    _0x00f8(_0x01dd, _0x01ed, 8)
-    _0x010f(_0x01ed, _0x01d9(_0x01dd))
-    _0x00f8(_0x01dd, _0x01ed, 6)
-    _0x010f(_0x01ed, _0x0193(_0x01dd, _0x01df, (__tsG_m("\98\168\11\65\186\245\96\182\255\108\207\31\112")),
-        function() return _0x0053.wep_norecoil == 1 end,
-        function(_0x01fb) _0x0053.wep_norecoil = _0x01fb and 1 or 0; _0x006d(); _0x008f() end))
-    _0x00f8(_0x01dd, _0x01ed, 4)
-    _0x010f(_0x01ed, _0x0193(_0x01dd, _0x01df, (__tsG_m("\98\168\11\65\186\246\107\197\255\108\207\31\112")),
-        function() return _0x0053.wep_nospread == 1 end,
-        function(_0x01fc) _0x0053.wep_nospread = _0x01fc and 1 or 0; _0x0002.applyWeaponMods(_0x0053); _0x006d(); _0x008f() end))
-    _0x010f(_0x01de, _0x01ec)
+    local c2, v2 = glassCard(tree)
+    vadd(v2, sectionHeader(tree, "aimTargetSec"))
+    vgap(tree, v2, 10)
+    vadd(v2, label(tree, "aimActLbl", 11.5, true, rgb(C.muted), true))
+    vgap(tree, v2, 6)
+    vadd(v2, segmentedControl(tree, page, INNER_W, 32,
+        { { key = "aa1" }, { key = "aa2" } },
+        function() return S.aim_act end,
+        function(idx) S.aim_act = idx; saveSettings() end))
+    vgap(tree, v2, 6)
+    vadd(v2, hotkeyRow(tree, page, "aimHoldKeyLbl", "key_aim_hold"))
+    vgap(tree, v2, 10)
+    vadd(v2, label(tree, "aimPartLbl", 11.5, true, rgb(C.muted), true))
+    vgap(tree, v2, 6)
+    vadd(v2, segmentedControl(tree, page, INNER_W, 32,
+        { { key = "ap1" }, { key = "ap2" }, { key = "ap3" } },
+        function() return S.aim_part end,
+        function(idx) S.aim_part = idx; saveSettings() end))
+    vgap(tree, v2, 10)
+    vadd(v2, label(tree, "aimPrioLbl", 11.5, true, rgb(C.muted), true))
+    vgap(tree, v2, 6)
+    vadd(v2, segmentedControl(tree, page, INNER_W, 32,
+        { { key = "apr1" }, { key = "apr2" }, { key = "apr3" } },
+        function() return S.aim_prio end,
+        function(idx) S.aim_prio = idx; saveSettings() end))
+    vgap(tree, v2, 8)
+    vadd(v2, makeDivider(tree))
+    vgap(tree, v2, 8)
+    vadd(v2, sliderRow(tree, page, "aimSmooth", 0.5, 10.0, 0.5,
+        function() return S.aim_smooth end, function(v) S.aim_smooth = v end,
+        function(v) return string.format("%.1f", v) end))
+    vgap(tree, v2, 10)
+    vadd(v2, sliderRow(tree, page, "aimDead", 0, 40, 1,
+        function() return S.aim_dead end, function(v) S.aim_dead = v end,
+        function(v) return string.format("%d px", math.floor(v + 0.5)) end))
+    vgap(tree, v2, 10)
+    vadd(v2, sliderRow(tree, page, "aimSwitchMs", 0, 400, 20,
+        function() return S.aim_switch_ms end, function(v) S.aim_switch_ms = v end,
+        function(v) return string.format("%d ms", math.floor(v + 0.5)) end))
+    vgap(tree, v2, 8)
+    vadd(v2, toggleRow(tree, page, "aimVisTitle",
+        function() return S.aim_vis == 1 end,
+        function(on) S.aim_vis = on and 1 or 0; saveSettings() end))
+    vgap(tree, v2, 4)
+    vadd(v2, toggleRow(tree, page, "aimPredTitle",
+        function() return S.aim_pred == 1 end,
+        function(on) S.aim_pred = on and 1 or 0; saveSettings() end))
+    vgap(tree, v2, 8)
+    vadd(v2, sliderRow(tree, page, "aimPredMs", 0, 300, 5,
+        function() return S.aim_pred_ms end, function(v) S.aim_pred_ms = v end,
+        function(v) return string.format("%d ms", math.floor(v + 0.5)) end))
+    vgap(tree, v2, 8)
+    vadd(v2, toggleRow(tree, page, "aimHitboxTitle",
+        function() return S.aim_hitbox == 1 end,
+        function(on) S.aim_hitbox = on and 1 or 0; saveSettings() end))
+    vgap(tree, v2, 6)
+    vadd(v2, sliderRow(tree, page, "aimHitboxScale", 1.0, 4.0, 0.1,
+        function() return S.aim_hitbox_scale end, function(v) S.aim_hitbox_scale = v end,
+        function(v) return string.format("x%.1f", v) end))
+    vgap(tree, v2, 8)
+    vadd(v2, makeDivider(tree))
+    vgap(tree, v2, 6)
+    vadd(v2, toggleRow(tree, page, "wepNoRecTitle",
+        function() return S.wep_norecoil == 1 end,
+        function(on) S.wep_norecoil = on and 1 or 0; saveSettings(); startLoop() end))
+    vgap(tree, v2, 4)
+    vadd(v2, toggleRow(tree, page, "wepNoSprTitle",
+        function() return S.wep_nospread == 1 end,
+        function(on) S.wep_nospread = on and 1 or 0; CheatCore.applyWeaponMods(S); saveSettings(); startLoop() end))
+    vadd(vb, c2)
 
-    _0x00f8(_0x01dd, _0x01de, 14)
+    vgap(tree, vb, 14)
 
-    local _0x01fd, _0x01fe = _0x0128(_0x01dd)
-    _0x010f(_0x01fe, _0x0133(_0x01dd, (__tsG_m("\81\178\17\70\176\6"))))
-    _0x00f8(_0x01dd, _0x01fe, 8)
-    _0x010f(_0x01fe, _0x0193(_0x01dd, _0x01df, (__tsG_m("\81\178\17\55\189\4\114\167\20\119\199\24")),
-        function() return _0x0053.fov_draw == 1 end,
-        function(_0x01ff) _0x0053.fov_draw = _0x01ff and 1 or 0; _0x006d(); _0x008f() end))
-    _0x00f8(_0x01dd, _0x01fe, 4)
-    _0x010f(_0x01fe, _0x0193(_0x01dd, _0x01df, (__tsG_m("\81\178\17\59\180\19\68\193\17\87\196\39\119\200")),
-        function() return _0x0053.fov_hip_inf == 1 end,
-        function(_0x0200) _0x0053.fov_hip_inf = _0x0200 and 1 or 0; _0x006d() end))
-    _0x00f8(_0x01dd, _0x01fe, 10)
-    _0x010f(_0x01fe, _0x01ae(_0x01dd, _0x01df, (__tsG_m("\81\178\17\52\175\22")), 20, 400, 5,
-        function() return _0x0053.fov_ads end, function(_0x0201) _0x0053.fov_ads = _0x0201 end,
-        function(_0x0202) return string.format((__tsG_m("\16\167\187\99\195")), math.floor(_0x0202 + 0.5)) end))
-    _0x00f8(_0x01dd, _0x01fe, 10)
-    _0x010f(_0x01fe, _0x01ae(_0x01dd, _0x01df, (__tsG_m("\81\178\17\59\180\19")), 60, 600, 5,
-        function() return _0x0053.fov_hip end, function(_0x0203) _0x0053.fov_hip = _0x0203 end,
-        function(_0x0204) return string.format((__tsG_m("\16\167\187\99\195")), math.floor(_0x0204 + 0.5)) end))
-    _0x00f8(_0x01dd, _0x01fe, 10)
-    _0x010f(_0x01fe, _0x01ae(_0x01dd, _0x01df, (__tsG_m("\81\178\17\52\183\19\99\180")), 10, 100, 2,
-        function() return _0x0053.fov_alpha end, function(_0x0205) _0x0053.fov_alpha = _0x0205 end,
-        function(_0x0206) return string.format((__tsG_m("\16\167\192\24")), math.floor(_0x0206 + 0.5)) end))
-    _0x00f8(_0x01dd, _0x01fe, 10)
-    _0x010f(_0x01fe, _0x01ae(_0x01dd, _0x01df, (__tsG_m("\81\178\17\71\179\12\94\190")), 1.0, 3.5, 0.2,
-        function() return _0x0053.fov_thick end, function(_0x0207) _0x0053.fov_thick = _0x0207 end,
-        function(_0x0208) return string.format((__tsG_m("\16\113\204\89\107\19\115")), _0x0208) end))
-    _0x00f8(_0x01dd, _0x01fe, 8)
-    _0x010f(_0x01fe, _0x01d9(_0x01dd))
-    _0x00f8(_0x01dd, _0x01fe, 8)
-    _0x010f(_0x01fe, _0x0193(_0x01dd, _0x01df, (__tsG_m("\81\178\17\52\192\23\106\171\19\87\196\39\119\200")),
-        function() return _0x0053.fov_autoxh == 1 end,
-        function(_0x0209) _0x0053.fov_autoxh = _0x0209 and 1 or 0; _0x006d() end))
-    _0x00f8(_0x01dd, _0x01fe, 8)
-    _0x010f(_0x01fe, _0x01ae(_0x01dd, _0x01df, (__tsG_m("\81\178\17\66\177\9\83")), -300, 300, 1,
-        function() return _0x0053.fov_off_x end, function(_0x020a) _0x0053.fov_off_x = _0x020a end,
-        function(_0x020b) return string.format((__tsG_m("\16\167\187\99\195")), math.floor(_0x020b + 0.5)) end))
-    _0x00f8(_0x01dd, _0x01fe, 8)
-    _0x010f(_0x01fe, _0x01ae(_0x01dd, _0x01df, (__tsG_m("\81\178\17\66\177\9\84")), -300, 300, 1,
-        function() return _0x0053.fov_off_y end, function(_0x020c) _0x0053.fov_off_y = _0x020c end,
-        function(_0x020d) return string.format((__tsG_m("\16\167\187\99\195")), math.floor(_0x020d + 0.5)) end))
-    _0x00f8(_0x01dd, _0x01fe, 8)
-    _0x010f(_0x01fe, _0x01c4(_0x01dd, _0x01df, (__tsG_m("\81\178\17\69\176\22\96\199\250\105\193")), function()
-        _0x0053.fov_off_x, _0x0053.fov_off_y = 0, 0
-        _0x008e(); _0x006d(); _0x0126((__tsG_m("\95\178\252\102\191\233\106\201\253\104\206\24\127")))
+    local c3, v3 = glassCard(tree)
+    vadd(v3, sectionHeader(tree, "fovSec"))
+    vgap(tree, v3, 8)
+    vadd(v3, toggleRow(tree, page, "fovDrawTitle",
+        function() return S.fov_draw == 1 end,
+        function(on) S.fov_draw = on and 1 or 0; saveSettings(); startLoop() end))
+    vgap(tree, v3, 4)
+    vadd(v3, toggleRow(tree, page, "fovHipInfTitle",
+        function() return S.fov_hip_inf == 1 end,
+        function(on) S.fov_hip_inf = on and 1 or 0; saveSettings() end))
+    vgap(tree, v3, 10)
+    vadd(v3, sliderRow(tree, page, "fovAds", 20, 400, 5,
+        function() return S.fov_ads end, function(v) S.fov_ads = v end,
+        function(v) return string.format("%d px", math.floor(v + 0.5)) end))
+    vgap(tree, v3, 10)
+    vadd(v3, sliderRow(tree, page, "fovHip", 60, 600, 5,
+        function() return S.fov_hip end, function(v) S.fov_hip = v end,
+        function(v) return string.format("%d px", math.floor(v + 0.5)) end))
+    vgap(tree, v3, 10)
+    vadd(v3, sliderRow(tree, page, "fovAlpha", 10, 100, 2,
+        function() return S.fov_alpha end, function(v) S.fov_alpha = v end,
+        function(v) return string.format("%d%%", math.floor(v + 0.5)) end))
+    vgap(tree, v3, 10)
+    vadd(v3, sliderRow(tree, page, "fovThick", 1.0, 3.5, 0.2,
+        function() return S.fov_thick end, function(v) S.fov_thick = v end,
+        function(v) return string.format("%.1f px", v) end))
+    vgap(tree, v3, 8)
+    vadd(v3, makeDivider(tree))
+    vgap(tree, v3, 8)
+    vadd(v3, toggleRow(tree, page, "fovAutoXhTitle",
+        function() return S.fov_autoxh == 1 end,
+        function(on) S.fov_autoxh = on and 1 or 0; saveSettings() end))
+    vgap(tree, v3, 8)
+    vadd(v3, sliderRow(tree, page, "fovOffX", -300, 300, 1,
+        function() return S.fov_off_x end, function(v) S.fov_off_x = v end,
+        function(v) return string.format("%d px", math.floor(v + 0.5)) end))
+    vgap(tree, v3, 8)
+    vadd(v3, sliderRow(tree, page, "fovOffY", -300, 300, 1,
+        function() return S.fov_off_y end, function(v) S.fov_off_y = v end,
+        function(v) return string.format("%d px", math.floor(v + 0.5)) end))
+    vgap(tree, v3, 8)
+    vadd(v3, glassActionBtn(tree, page, "fovResetOff", function()
+        S.fov_off_x, S.fov_off_y = 0, 0
+        syncAllSliders(); saveSettings(); showToast("toastFovReset")
     end, false))
-    _0x010f(_0x01de, _0x01fd)
+    vadd(vb, c3)
 end
 
 -- TAB 2: ВИЗУАЛЫ
-local function _0x020e(_0x020f, _0x0210, _0x0211)
-    local _0x0212, _0x0213 = _0x0128(_0x020f)
-    _0x010f(_0x0213, _0x0133(_0x020f, (__tsG_m("\80\182\11\64\172\12\105\166\16\102"))))
-    _0x00f8(_0x020f, _0x0213, 8)
-    _0x010f(_0x0213, _0x0193(_0x020f, _0x0211, (__tsG_m("\80\182\11\66\185\247\100\199\23\104")),
-        function() return _0x0053.esp_on == 1 end,
-        function(_0x0214) _0x0053.esp_on = _0x0214 and 1 or 0; _0x006d(); _0x008f() end))
-    _0x00f8(_0x020f, _0x0213, 10)
-    _0x010f(_0x0213, _0x00be(_0x020f, (__tsG_m("\80\182\11\67\189\8\71\181\23")), 11.5, true, _0x0034(_0x003f.muted), true))
-    _0x00f8(_0x020f, _0x0213, 6)
-    _0x010f(_0x0213, _0x0140(_0x020f, _0x0211, _0x0087, 34, _0x01d8,
-        function() return _0x0053.esp_preset end,
-        function(_0x0215)
-            local _0x0216 = _0x01d8[_0x0215]
-            _0x0053.esp_preset = _0x0215
-            _0x0053.esp_style = _0x0216.style; _0x0053.esp_glow = _0x0216.glow; _0x0053.esp_glow_str = _0x0216.gStr; _0x0053.esp_glow_rad = _0x0216.gRad
-            _0x0053.esp_pulse = _0x0216.pulse; _0x0053.esp_fill_a = _0x0216.fill; _0x0053.esp_bars = _0x0216.bars
-            _0x0053.esp_name = _0x0216.name; _0x0053.esp_id = _0x0216.id; _0x0053.esp_info = _0x0216.info
-            _0x0053.esp_arrows = _0x0216.arrows; _0x0053.esp_target = _0x0216.target; _0x0053.esp_lines = _0x0216.lines; _0x0053.esp_tag_style = _0x0216.tag
-            _0x008e()
-            for _0x0217, _0x0218 in ipairs(_0x0098) do _0x0218.dirty = true end
-            _0x006d(); _0x0126((__tsG_m("\95\178\252\102\191\232\110\195\251\117\192\38\112\215")))
+local function buildEsp(tree, vb, page)
+    local c1, v1 = glassCard(tree)
+    vadd(v1, sectionHeader(tree, "espMainSec"))
+    vgap(tree, v1, 8)
+    vadd(v1, toggleRow(tree, page, "espOnTitle",
+        function() return S.esp_on == 1 end,
+        function(on) S.esp_on = on and 1 or 0; saveSettings(); startLoop() end))
+    vgap(tree, v1, 10)
+    vadd(v1, label(tree, "espPreLbl", 11.5, true, rgb(C.muted), true))
+    vgap(tree, v1, 6)
+    vadd(v1, segmentedControl(tree, page, INNER_W, 34, ESP_PRESETS,
+        function() return S.esp_preset end,
+        function(idx)
+            local p = ESP_PRESETS[idx]
+            S.esp_preset = idx
+            S.esp_style = p.style; S.esp_glow = p.glow; S.esp_glow_str = p.gStr; S.esp_glow_rad = p.gRad
+            S.esp_pulse = p.pulse; S.esp_fill_a = p.fill; S.esp_bars = p.bars
+            S.esp_name = p.name; S.esp_id = p.id; S.esp_info = p.info
+            S.esp_arrows = p.arrows; S.esp_target = p.target; S.esp_lines = p.lines; S.esp_tag_style = p.tag
+            syncAllSliders()
+            for _, tg in ipairs(toggles) do tg.dirty = true end
+            saveSettings(); showToast("toastEspPreset")
         end))
-    _0x00f8(_0x020f, _0x0213, 10)
-    _0x010f(_0x0213, _0x00be(_0x020f, (__tsG_m("\80\182\11\70\191\28\103\184\247\101\199")), 11.5, true, _0x0034(_0x003f.muted), true))
-    _0x00f8(_0x020f, _0x0213, 6)
-    _0x010f(_0x0213, _0x0140(_0x020f, _0x0211, _0x0087, 34,
-        { { key = (__tsG_m("\80\182\204")) }, { key = (__tsG_m("\80\182\205")) }, { key = (__tsG_m("\80\182\206")) }, { key = (__tsG_m("\80\182\207")) } },
-        function() return _0x0053.esp_style end,
-        function(_0x0219) _0x0053.esp_style = _0x0219; _0x006d() end))
-    _0x00f8(_0x020f, _0x0213, 10)
-    _0x010f(_0x0213, _0x01ae(_0x020f, _0x0211, (__tsG_m("\80\182\11\71\179\12\94\190")), 1.0, 3.5, 0.1,
-        function() return _0x0053.esp_thick end, function(_0x021a) _0x0053.esp_thick = _0x021a end,
-        function(_0x021b) return string.format((__tsG_m("\16\113\204\89\107\19\115")), _0x021b) end))
-    _0x00f8(_0x020f, _0x0213, 10)
-    _0x010f(_0x0213, _0x01ae(_0x020f, _0x0211, (__tsG_m("\80\182\11\54\186\21\105\184\29\79\192\33")), 14, 42, 2,
-        function() return _0x0053.esp_corner_len end, function(_0x021c) _0x0053.esp_corner_len = _0x021c end,
-        function(_0x021d) return string.format((__tsG_m("\16\167\192\24")), math.floor(_0x021d + 0.5)) end))
-    _0x00f8(_0x020f, _0x0213, 10)
-    _0x010f(_0x0213, _0x01ae(_0x020f, _0x0211, (__tsG_m("\80\182\11\69\186\24\105\183")), 2, 18, 1,
-        function() return _0x0053.esp_round end, function(_0x021e) _0x0053.esp_round = _0x021e end,
-        function(_0x021f) return string.format((__tsG_m("\16\167\187\99\195")), math.floor(_0x021f + 0.5)) end))
-    _0x00f8(_0x020f, _0x0213, 8)
-    _0x010f(_0x0213, _0x0193(_0x020f, _0x0211, (__tsG_m("\80\182\11\73\180\22\79\188\31\111\192")),
-        function() return _0x0053.esp_vis == 1 end,
-        function(_0x0220) _0x0053.esp_vis = _0x0220 and 1 or 0; _0x006d() end))
-    _0x010f(_0x0210, _0x0212)
+    vgap(tree, v1, 10)
+    vadd(v1, label(tree, "espStyleLbl", 11.5, true, rgb(C.muted), true))
+    vgap(tree, v1, 6)
+    vadd(v1, segmentedControl(tree, page, INNER_W, 34,
+        { { key = "es1" }, { key = "es2" }, { key = "es3" }, { key = "es4" } },
+        function() return S.esp_style end,
+        function(idx) S.esp_style = idx; saveSettings() end))
+    vgap(tree, v1, 10)
+    vadd(v1, sliderRow(tree, page, "espThick", 1.0, 3.5, 0.1,
+        function() return S.esp_thick end, function(v) S.esp_thick = v end,
+        function(v) return string.format("%.1f px", v) end))
+    vgap(tree, v1, 10)
+    vadd(v1, sliderRow(tree, page, "espCornerLen", 14, 42, 2,
+        function() return S.esp_corner_len end, function(v) S.esp_corner_len = v end,
+        function(v) return string.format("%d%%", math.floor(v + 0.5)) end))
+    vgap(tree, v1, 10)
+    vadd(v1, sliderRow(tree, page, "espRound", 2, 18, 1,
+        function() return S.esp_round end, function(v) S.esp_round = v end,
+        function(v) return string.format("%d px", math.floor(v + 0.5)) end))
+    vgap(tree, v1, 8)
+    vadd(v1, toggleRow(tree, page, "espVisTitle",
+        function() return S.esp_vis == 1 end,
+        function(on) S.esp_vis = on and 1 or 0; saveSettings() end))
+    vadd(vb, c1)
 
-    _0x00f8(_0x020f, _0x0210, 14)
+    vgap(tree, vb, 14)
 
-    local _0x0221, _0x0222 = _0x0128(_0x020f)
-    _0x010f(_0x0222, _0x0133(_0x020f, (__tsG_m("\80\182\11\58\183\18\114\166\16\102"))))
-    _0x00f8(_0x020f, _0x0222, 8)
-    _0x010f(_0x0222, _0x0193(_0x020f, _0x0211, (__tsG_m("\80\182\11\58\183\18\114\167\20\119\199\24")),
-        function() return _0x0053.esp_glow == 1 end,
-        function(_0x0223) _0x0053.esp_glow = _0x0223 and 1 or 0; _0x006d() end))
-    _0x00f8(_0x020f, _0x0222, 8)
-    _0x010f(_0x0222, _0x01ae(_0x020f, _0x0211, (__tsG_m("\80\182\11\58\183\18\114\166\31\117")), 10, 100, 5,
-        function() return _0x0053.esp_glow_str end, function(_0x0224) _0x0053.esp_glow_str = _0x0224 end,
-        function(_0x0225) return string.format((__tsG_m("\16\167\192\24")), math.floor(_0x0225 + 0.5)) end))
-    _0x00f8(_0x020f, _0x0222, 8)
-    _0x010f(_0x0222, _0x01ae(_0x020f, _0x0211, (__tsG_m("\80\182\11\58\183\18\114\165\12\103")), 6, 22, 1,
-        function() return _0x0053.esp_glow_rad end, function(_0x0226) _0x0053.esp_glow_rad = _0x0226 end,
-        function(_0x0227) return string.format((__tsG_m("\16\167\187\99\195")), math.floor(_0x0227 + 0.5)) end))
-    _0x00f8(_0x020f, _0x0222, 8)
-    _0x010f(_0x0222, _0x01ae(_0x020f, _0x0211, (__tsG_m("\80\182\11\57\180\15\103\148")), 0, 35, 1,
-        function() return _0x0053.esp_fill_a end, function(_0x0228) _0x0053.esp_fill_a = _0x0228 end,
-        function(_0x0229) return string.format((__tsG_m("\16\167\192\24")), math.floor(_0x0229 + 0.5)) end))
-    _0x00f8(_0x020f, _0x0222, 6)
-    _0x010f(_0x0222, _0x0193(_0x020f, _0x0211, (__tsG_m("\80\182\11\67\192\15\110\184\255\108\207\31\112")),
-        function() return _0x0053.esp_pulse == 1 end,
-        function(_0x022a) _0x0053.esp_pulse = _0x022a and 1 or 0; _0x006d() end))
-    _0x010f(_0x0210, _0x0221)
+    local cG, vG = glassCard(tree)
+    vadd(vG, sectionHeader(tree, "espGlowSec"))
+    vgap(tree, vG, 8)
+    vadd(vG, toggleRow(tree, page, "espGlowTitle",
+        function() return S.esp_glow == 1 end,
+        function(on) S.esp_glow = on and 1 or 0; saveSettings() end))
+    vgap(tree, vG, 8)
+    vadd(vG, sliderRow(tree, page, "espGlowStr", 10, 100, 5,
+        function() return S.esp_glow_str end, function(v) S.esp_glow_str = v end,
+        function(v) return string.format("%d%%", math.floor(v + 0.5)) end))
+    vgap(tree, vG, 8)
+    vadd(vG, sliderRow(tree, page, "espGlowRad", 6, 22, 1,
+        function() return S.esp_glow_rad end, function(v) S.esp_glow_rad = v end,
+        function(v) return string.format("%d px", math.floor(v + 0.5)) end))
+    vgap(tree, vG, 8)
+    vadd(vG, sliderRow(tree, page, "espFillA", 0, 35, 1,
+        function() return S.esp_fill_a end, function(v) S.esp_fill_a = v end,
+        function(v) return string.format("%d%%", math.floor(v + 0.5)) end))
+    vgap(tree, vG, 6)
+    vadd(vG, toggleRow(tree, page, "espPulseTitle",
+        function() return S.esp_pulse == 1 end,
+        function(on) S.esp_pulse = on and 1 or 0; saveSettings() end))
+    vadd(vb, cG)
 
-    _0x00f8(_0x020f, _0x0210, 14)
+    vgap(tree, vb, 14)
 
-    local _0x022b, _0x022c = _0x0128(_0x020f)
-    _0x010f(_0x022c, _0x0133(_0x020f, (__tsG_m("\80\182\11\60\185\9\106\166\16\102"))))
-    _0x00f8(_0x020f, _0x022c, 8)
-    _0x010f(_0x022c, _0x00be(_0x020f, (__tsG_m("\80\182\11\71\172\10\78\199\36\111\192\255\109\207")), 11.5, true, _0x0034(_0x003f.muted), true))
-    _0x00f8(_0x020f, _0x022c, 6)
-    _0x010f(_0x022c, _0x0140(_0x020f, _0x0211, _0x0087, 32,
-        { { key = (__tsG_m("\80\183\204")) }, { key = (__tsG_m("\80\183\205")) } },
-        function() return _0x0053.esp_tag_style end,
-        function(_0x022d) _0x0053.esp_tag_style = _0x022d; _0x006d() end))
-    _0x00f8(_0x020f, _0x022c, 8)
-    _0x010f(_0x022c, _0x01ae(_0x020f, _0x0211, (__tsG_m("\80\182\11\57\186\17\111")), 8.0, 15.0, 0.5,
-        function() return _0x0053.esp_font end, function(_0x022e) _0x0053.esp_font = _0x022e end,
-        function(_0x022f) return string.format((__tsG_m("\16\113\204\89\107\19\111")), _0x022f) end))
-    _0x00f8(_0x020f, _0x022c, 6)
-    _0x010f(_0x022c, _0x0193(_0x020f, _0x0211, (__tsG_m("\80\182\11\65\172\16\96\167\20\119\199\24")),
-        function() return _0x0053.esp_name == 1 end,
-        function(_0x0230) _0x0053.esp_name = _0x0230 and 1 or 0; _0x006d() end))
-    _0x00f8(_0x020f, _0x022c, 4)
-    _0x010f(_0x022c, _0x0193(_0x020f, _0x0211, (__tsG_m("\80\182\11\60\175\247\100\199\23\104")),
-        function() return _0x0053.esp_id == 1 end,
-        function(_0x0231) _0x0053.esp_id = _0x0231 and 1 or 0; _0x006d() end))
-    _0x00f8(_0x020f, _0x022c, 4)
-    _0x010f(_0x022c, _0x0193(_0x020f, _0x0211, (__tsG_m("\80\182\11\60\185\9\106\167\20\119\199\24")),
-        function() return _0x0053.esp_info == 1 end,
-        function(_0x0232) _0x0053.esp_info = _0x0232 and 1 or 0; _0x006d() end))
-    _0x00f8(_0x020f, _0x022c, 8)
-    _0x010f(_0x022c, _0x01ae(_0x020f, _0x0211, (__tsG_m("\80\182\11\55\180\22\111")), 50, 1000, 10,
-        function() return _0x0053.esp_dist end, function(_0x0233) _0x0053.esp_dist = _0x0233 end,
-        function(_0x0234) return string.format((__tsG_m("\16\167\187\96")), math.floor(_0x0234 + 0.5)) end))
-    _0x00f8(_0x020f, _0x022c, 8)
-    _0x010f(_0x022c, _0x01d9(_0x020f))
-    _0x00f8(_0x020f, _0x022c, 8)
-    _0x010f(_0x022c, _0x0193(_0x020f, _0x0211, (__tsG_m("\80\182\11\53\172\21\110\167\20\119\199\24")),
-        function() return _0x0053.esp_bars == 1 end,
-        function(_0x0235) _0x0053.esp_bars = _0x0235 and 1 or 0; _0x006d() end))
-    _0x00f8(_0x020f, _0x022c, 8)
-    _0x010f(_0x022c, _0x0140(_0x020f, _0x0211, _0x0087, 32,
-        { { key = (__tsG_m("\80\165\204")) }, { key = (__tsG_m("\80\165\205")) } },
-        function() return _0x0053.esp_bar_pos end,
-        function(_0x0236) _0x0053.esp_bar_pos = _0x0236; _0x006d() end))
-    _0x00f8(_0x020f, _0x022c, 8)
-    _0x010f(_0x022c, _0x01ae(_0x020f, _0x0211, (__tsG_m("\80\182\11\53\172\21\82")), 2, 6, 1,
-        function() return _0x0053.esp_bar_w end, function(_0x0237) _0x0053.esp_bar_w = _0x0237 end,
-        function(_0x0238) return string.format((__tsG_m("\16\167\187\99\195")), math.floor(_0x0238 + 0.5)) end))
-    _0x00f8(_0x020f, _0x022c, 8)
-    _0x010f(_0x022c, _0x0140(_0x020f, _0x0211, _0x0087, 32,
-        { { key = (__tsG_m("\80\171\204")) }, { key = (__tsG_m("\80\171\205")) } },
-        function() return _0x0053.esp_hp_col end,
-        function(_0x0239) _0x0053.esp_hp_col = _0x0239; _0x006d() end))
-    _0x00f8(_0x020f, _0x022c, 8)
-    _0x010f(_0x022c, _0x01d9(_0x020f))
-    _0x00f8(_0x020f, _0x022c, 8)
-    _0x010f(_0x022c, _0x0193(_0x020f, _0x0211, (__tsG_m("\80\182\11\52\189\21\106\202\30\87\196\39\119\200")),
-        function() return _0x0053.esp_arrows == 1 end,
-        function(_0x023a) _0x0053.esp_arrows = _0x023a and 1 or 0; _0x006d() end))
-    _0x00f8(_0x020f, _0x022c, 8)
-    _0x010f(_0x022c, _0x01ae(_0x020f, _0x0211, (__tsG_m("\80\182\11\52\189\21\106\202\253\100\191")), 90, 340, 5,
-        function() return _0x0053.esp_arrow_rad end, function(_0x023b) _0x0053.esp_arrow_rad = _0x023b end,
-        function(_0x023c) return string.format((__tsG_m("\16\167\187\99\195")), math.floor(_0x023c + 0.5)) end))
-    _0x00f8(_0x020f, _0x022c, 6)
-    _0x010f(_0x022c, _0x0193(_0x020f, _0x0211, (__tsG_m("\80\182\11\71\172\21\98\184\31\87\196\39\119\200")),
-        function() return _0x0053.esp_target == 1 end,
-        function(_0x023d) _0x0053.esp_target = _0x023d and 1 or 0; _0x006d() end))
-    _0x00f8(_0x020f, _0x022c, 4)
-    _0x010f(_0x022c, _0x0193(_0x020f, _0x0211, (__tsG_m("\76\172\8\63\180\17\96\167\20\119\199\24")),
-        function() return _0x0053.aim_target_line == 1 end,
-        function(_0x023e) _0x0053.aim_target_line = _0x023e and 1 or 0; _0x006d() end))
-    _0x00f8(_0x020f, _0x022c, 4)
-    _0x010f(_0x022c, _0x0193(_0x020f, _0x0211, (__tsG_m("\80\182\11\63\180\17\96\198\255\108\207\31\112")),
-        function() return _0x0053.esp_lines == 1 end,
-        function(_0x023f) _0x0053.esp_lines = _0x023f and 1 or 0; _0x006d() end))
-    _0x00f8(_0x020f, _0x022c, 8)
-    _0x010f(_0x022c, _0x01d9(_0x020f))
-    _0x00f8(_0x020f, _0x022c, 8)
-    _0x010f(_0x022c, _0x0193(_0x020f, _0x0211, (__tsG_m("\98\176\239\92\191\15\96")),
-        function() return _0x0053.watermark == 1 end,
-        function(_0x0240) _0x0053.watermark = _0x0240 and 1 or 0; _0x006d(); _0x008f() end))
-    _0x00f8(_0x020f, _0x022c, 6)
-    _0x010f(_0x022c, _0x0140(_0x020f, _0x0211, _0x0087, 32,
-        { { key = (__tsG_m("\98\179\204")) }, { key = (__tsG_m("\98\179\205")) } },
-        function() return _0x0053.wm_pos end,
-        function(_0x0241) _0x0053.wm_pos = _0x0241; _0x006d() end))
-    _0x010f(_0x0210, _0x022b)
+    local c2, v2 = glassCard(tree)
+    vadd(v2, sectionHeader(tree, "espInfoSec"))
+    vgap(tree, v2, 8)
+    vadd(v2, label(tree, "espTagStyleLbl", 11.5, true, rgb(C.muted), true))
+    vgap(tree, v2, 6)
+    vadd(v2, segmentedControl(tree, page, INNER_W, 32,
+        { { key = "et1" }, { key = "et2" } },
+        function() return S.esp_tag_style end,
+        function(idx) S.esp_tag_style = idx; saveSettings() end))
+    vgap(tree, v2, 8)
+    vadd(v2, sliderRow(tree, page, "espFont", 8.0, 15.0, 0.5,
+        function() return S.esp_font end, function(v) S.esp_font = v end,
+        function(v) return string.format("%.1f pt", v) end))
+    vgap(tree, v2, 6)
+    vadd(v2, toggleRow(tree, page, "espNameTitle",
+        function() return S.esp_name == 1 end,
+        function(on) S.esp_name = on and 1 or 0; saveSettings() end))
+    vgap(tree, v2, 4)
+    vadd(v2, toggleRow(tree, page, "espIdTitle",
+        function() return S.esp_id == 1 end,
+        function(on) S.esp_id = on and 1 or 0; saveSettings() end))
+    vgap(tree, v2, 4)
+    vadd(v2, toggleRow(tree, page, "espInfoTitle",
+        function() return S.esp_info == 1 end,
+        function(on) S.esp_info = on and 1 or 0; saveSettings() end))
+    vgap(tree, v2, 8)
+    vadd(v2, sliderRow(tree, page, "espDist", 50, 1000, 10,
+        function() return S.esp_dist end, function(v) S.esp_dist = v end,
+        function(v) return string.format("%d m", math.floor(v + 0.5)) end))
+    vgap(tree, v2, 8)
+    vadd(v2, makeDivider(tree))
+    vgap(tree, v2, 8)
+    vadd(v2, toggleRow(tree, page, "espBarsTitle",
+        function() return S.esp_bars == 1 end,
+        function(on) S.esp_bars = on and 1 or 0; saveSettings() end))
+    vgap(tree, v2, 8)
+    vadd(v2, segmentedControl(tree, page, INNER_W, 32,
+        { { key = "eb1" }, { key = "eb2" } },
+        function() return S.esp_bar_pos end,
+        function(idx) S.esp_bar_pos = idx; saveSettings() end))
+    vgap(tree, v2, 8)
+    vadd(v2, sliderRow(tree, page, "espBarW", 2, 6, 1,
+        function() return S.esp_bar_w end, function(v) S.esp_bar_w = v end,
+        function(v) return string.format("%d px", math.floor(v + 0.5)) end))
+    vgap(tree, v2, 8)
+    vadd(v2, segmentedControl(tree, page, INNER_W, 32,
+        { { key = "eh1" }, { key = "eh2" } },
+        function() return S.esp_hp_col end,
+        function(idx) S.esp_hp_col = idx; saveSettings() end))
+    vgap(tree, v2, 8)
+    vadd(v2, makeDivider(tree))
+    vgap(tree, v2, 8)
+    vadd(v2, toggleRow(tree, page, "espArrowsTitle",
+        function() return S.esp_arrows == 1 end,
+        function(on) S.esp_arrows = on and 1 or 0; saveSettings() end))
+    vgap(tree, v2, 8)
+    vadd(v2, sliderRow(tree, page, "espArrowRad", 90, 340, 5,
+        function() return S.esp_arrow_rad end, function(v) S.esp_arrow_rad = v end,
+        function(v) return string.format("%d px", math.floor(v + 0.5)) end))
+    vgap(tree, v2, 6)
+    vadd(v2, toggleRow(tree, page, "espTargetTitle",
+        function() return S.esp_target == 1 end,
+        function(on) S.esp_target = on and 1 or 0; saveSettings() end))
+    vgap(tree, v2, 4)
+    vadd(v2, toggleRow(tree, page, "aimLineTitle",
+        function() return S.aim_target_line == 1 end,
+        function(on) S.aim_target_line = on and 1 or 0; saveSettings() end))
+    vgap(tree, v2, 4)
+    vadd(v2, toggleRow(tree, page, "espLinesTitle",
+        function() return S.esp_lines == 1 end,
+        function(on) S.esp_lines = on and 1 or 0; saveSettings() end))
+    vgap(tree, v2, 8)
+    vadd(v2, makeDivider(tree))
+    vgap(tree, v2, 8)
+    vadd(v2, toggleRow(tree, page, "wmTitle",
+        function() return S.watermark == 1 end,
+        function(on) S.watermark = on and 1 or 0; saveSettings(); startLoop() end))
+    vgap(tree, v2, 6)
+    vadd(v2, segmentedControl(tree, page, INNER_W, 32,
+        { { key = "wp1" }, { key = "wp2" } },
+        function() return S.wm_pos end,
+        function(idx) S.wm_pos = idx; saveSettings() end))
+    vadd(vb, c2)
 end
 
 -- TAB 3: ТРАНСПОРТ (кнопка починки 1000 HP + отдельная кнопка переворота + хоткей починки)
-local function _0x0242(_0x0243, _0x0244, _0x0245)
-    local _0x0246, _0x0247 = _0x0128(_0x0243)
-    _0x010f(_0x0247, _0x0133(_0x0243, (__tsG_m("\97\168\3\70\176\6"))))
-    _0x00f8(_0x0243, _0x0247, 8)
+local function buildVehicle(tree, vb, page)
+    local c1, v1 = glassCard(tree)
+    vadd(v1, sectionHeader(tree, "vehSec"))
+    vgap(tree, v1, 8)
 
-    local _0x0248 = _0x00d1(_0x0243, _0x0034(_0x003f.recess, 0.45), 10, _0x0034(_0x003f.white, 0.12), { 12, 8, 12, 8 }, 1.0)
-    local _0x0249 = _0x00be(_0x0243, _0x0078((__tsG_m("\97\168\3\70\191\4\111\200\30\82\193\25"))), 11.5, true, _0x0034(_0x003f.text2), false, nil, true)
-    _0x0248:SetContent(_0x0249)
-    _0x0092.vehStatusTb = _0x0249
-    _0x0092.vehStatusBg = _0x0248
-    _0x010f(_0x0247, _0x0248)
+    local stBg = panel(tree, rgb(C.recess, 0.45), 10, rgb(C.white, 0.12), { 12, 8, 12, 8 }, 1.0)
+    local stTb = label(tree, tr("vehStatusOff"), 11.5, true, rgb(C.text2), false, nil, true)
+    stBg:SetContent(stTb)
+    ui.vehStatusTb = stTb
+    ui.vehStatusBg = stBg
+    vadd(v1, stBg)
 
-    _0x00f8(_0x0243, _0x0247, 12)
+    vgap(tree, v1, 12)
 
-    local _0x024a = _0x00ae((__tsG_m("\51\178\13\92\197\18\105\199\12\111\157\34\131")), _0x0243)
-    _0x0108(_0x024a, _0x01c4(_0x0243, _0x0245, (__tsG_m("\97\168\3\69\176\19\92\188\29\69\207\33")), function()
-        local _0x024b = _0x0026()
-        if not _0x024b then return end
-        local _0x024c, _0x024d = _0x0002.repairVehicle(_0x024b, _0x0061)
-        if not _0x024c then
-            _0x0126((__tsG_m("\95\178\252\102\191\249\96\187\249\114\201\24")))
-            _0x0002.pushToast(_0x0078((__tsG_m("\95\178\252\102\191\249\96\187\249\114\201\24"))), _0x0034(_0x003f.danger), 2.2)
-        elseif _0x024d == (__tsG_m("\57\136\224\55\170\246\62\148\249")) then
-            _0x0126((__tsG_m("\95\178\252\102\191\249\96\187\249\104\192\23\94\198\28\129")))
-            _0x0002.pushToast(_0x0078((__tsG_m("\95\178\252\102\191\249\96\187\249\104\192\23\94\198\28\129"))), _0x0058(1.0), 2.6)
-        elseif _0x024d == (__tsG_m("\65\140\238\72\140\239\90\162\249\79\180")) then
-            _0x0126((__tsG_m("\95\178\252\102\191\249\96\187\241\108\211\24\111")))
-            _0x0002.pushToast(_0x0078((__tsG_m("\95\178\252\102\191\249\96\187\241\108\211\24\111"))), _0x0058(1.0), 2.6)
+    local mainRow = new("HorizontalBox", tree)
+    hadd(mainRow, glassActionBtn(tree, page, "vehRepairBtn", function()
+        local pc = playerController()
+        if not pc then return end
+        local ok, mode = CheatCore.repairVehicle(pc, MOD_DIR)
+        if not ok then
+            showToast("toastVehNone")
+            CheatCore.pushToast(tr("toastVehNone"), rgb(C.danger), 2.2)
+        elseif mode == "NEED_SCAN" then
+            showToast("toastVehNeedScan")
+            CheatCore.pushToast(tr("toastVehNeedScan"), accent(1.0), 2.6)
+        elseif mode == "VISUAL_ONLY" then
+            showToast("toastVehFixed")
+            CheatCore.pushToast(tr("toastVehFixed"), accent(1.0), 2.6)
         end
     end, true), true, 10)
-    _0x0108(_0x024a, _0x01c4(_0x0243, _0x0245, (__tsG_m("\97\168\3\57\183\12\107\149\31\113")), function()
-        local _0x024e = _0x0026()
-        local _0x024f = _0x024e and _0x0002.flipVehicle(_0x024e)
-        _0x0126(_0x024f and (__tsG_m("\95\178\252\102\191\249\96\187\241\111\196\35\123\200\31")) or (__tsG_m("\95\178\252\102\191\249\96\187\249\114\201\24")))
-        _0x0002.pushToast(_0x0078(_0x024f and (__tsG_m("\95\178\252\102\191\249\96\187\241\111\196\35\123\200\31")) or (__tsG_m("\95\178\252\102\191\249\96\187\249\114\201\24"))), _0x024f and _0x0058(1.0) or _0x0034(_0x003f.danger), 2.0)
+    hadd(mainRow, glassActionBtn(tree, page, "vehFlipBtn", function()
+        local pc = playerController()
+        local ok = pc and CheatCore.flipVehicle(pc)
+        showToast(ok and "toastVehFlipped" or "toastVehNone")
+        CheatCore.pushToast(tr(ok and "toastVehFlipped" or "toastVehNone"), ok and accent(1.0) or rgb(C.danger), 2.0)
     end, false), true)
-    _0x010f(_0x0247, _0x024a)
+    vadd(v1, mainRow)
 
-    _0x00f8(_0x0243, _0x0247, 12)
-    _0x010f(_0x0247, _0x01d9(_0x0243))
-    _0x00f8(_0x0243, _0x0247, 8)
-    _0x010f(_0x0247, _0x0186(_0x0243, _0x0245, (__tsG_m("\97\168\3\62\176\28\68\193\23\108\201\24")), (__tsG_m("\86\168\20\82\174\4\109"))))
-    _0x010f(_0x0244, _0x0246)
+    vgap(tree, v1, 12)
+    vadd(v1, makeDivider(tree))
+    vgap(tree, v1, 8)
+    vadd(v1, hotkeyRow(tree, page, "vehKeyInline", "key_car"))
+    vadd(vb, c1)
 end
 
 -- TAB 4: КЛАВИШИ
-local function _0x0250(_0x0251, _0x0252, _0x0253)
-    local _0x0254, _0x0255 = _0x0128(_0x0251)
-    _0x010f(_0x0255, _0x0133(_0x0251, (__tsG_m("\86\168\20\102\158\8\94"))))
-    _0x00f8(_0x0251, _0x0255, 10)
-    _0x010f(_0x0255, _0x0186(_0x0251, _0x0253, (__tsG_m("\86\176\232\88\185\24")),    (__tsG_m("\86\168\20\82\184\8\105\200"))))
-    _0x00f8(_0x0251, _0x0255, 4)
-    _0x010f(_0x0255, _0x0186(_0x0251, _0x0253, (__tsG_m("\86\176\235\84\185\12\94")),   (__tsG_m("\86\168\20\82\187\4\105\188\14"))))
-    _0x00f8(_0x0251, _0x0255, 4)
-    _0x010f(_0x0255, _0x0186(_0x0251, _0x0253, (__tsG_m("\86\176\222\84\189")),     (__tsG_m("\86\168\20\82\174\4\109"))))
-    _0x00f8(_0x0251, _0x0255, 8)
-    _0x010f(_0x0255, _0x01d9(_0x0251))
-    _0x00f8(_0x0251, _0x0255, 8)
-    _0x010f(_0x0255, _0x0186(_0x0251, _0x0253, (__tsG_m("\86\176\224\102\187")),     (__tsG_m("\86\168\20\82\176\22\107"))))
-    _0x00f8(_0x0251, _0x0255, 4)
-    _0x010f(_0x0255, _0x0186(_0x0251, _0x0253, (__tsG_m("\86\176\220\92\184")),     (__tsG_m("\86\168\20\82\172\12\104"))))
-    _0x00f8(_0x0251, _0x0255, 4)
-    _0x010f(_0x0255, _0x0186(_0x0251, _0x0253, (__tsG_m("\86\176\220\92\184\235\106\191\15")), (__tsG_m("\86\168\20\82\172\12\104\178\19\114\199\23"))))
-    _0x00f8(_0x0251, _0x0255, 14)
-    _0x010f(_0x0255, _0x01c4(_0x0251, _0x0253, (__tsG_m("\86\168\20\102\157\8\110\184\31\69\207\33")), function()
-        _0x009d = nil
-        _0x0090(false)
-        _0x0053.key_menu, _0x0053.key_panic, _0x0053.key_car = (__tsG_m("\51\146\232\56")), (__tsG_m("\49\121")), (__tsG_m("\61"))
-        _0x0053.key_esp, _0x0053.key_aim, _0x0053.key_aim_hold = (__tsG_m("\57\146\233\56")), (__tsG_m("\57\146\233\56")), (__tsG_m("\61\144\221"))
-        _0x0054()
+local function buildKeybinds(tree, vb, page)
+    local c1, v1 = glassCard(tree)
+    vadd(v1, sectionHeader(tree, "keysSec"))
+    vgap(tree, v1, 10)
+    vadd(v1, hotkeyRow(tree, page, "kmMenu",    "key_menu"))
+    vgap(tree, v1, 4)
+    vadd(v1, hotkeyRow(tree, page, "kmPanic",   "key_panic"))
+    vgap(tree, v1, 4)
+    vadd(v1, hotkeyRow(tree, page, "kmCar",     "key_car"))
+    vgap(tree, v1, 8)
+    vadd(v1, makeDivider(tree))
+    vgap(tree, v1, 8)
+    vadd(v1, hotkeyRow(tree, page, "kmEsp",     "key_esp"))
+    vgap(tree, v1, 4)
+    vadd(v1, hotkeyRow(tree, page, "kmAim",     "key_aim"))
+    vgap(tree, v1, 4)
+    vadd(v1, hotkeyRow(tree, page, "kmAimHold", "key_aim_hold"))
+    vgap(tree, v1, 14)
+    vadd(v1, glassActionBtn(tree, page, "keysResetBtn", function()
+        rebindField = nil
+        setInputModeForMenu(false)
+        S.key_menu, S.key_panic, S.key_car = "HOME", "F6", "R"
+        S.key_esp, S.key_aim, S.key_aim_hold = "NONE", "NONE", "RMB"
+        syncAimUeKey()
         registerBoundHotkeys()
-        _0x0180(); _0x006d(); _0x0126((__tsG_m("\95\178\252\102\191\238\96\204\253\104\206\24\127")))
+        refreshAllHotkeyLabels(); saveSettings(); showToast("toastKeyReset")
     end, false))
-    _0x010f(_0x0252, _0x0254)
+    vadd(vb, c1)
 end
 
 -- TAB 5: СТИЛЬ И КОНФИГ
-local _0x0256 = 2
-local function _0x0257(_0x0258, _0x0259, _0x025a)
-    local _0x025b, _0x025c = _0x0128(_0x0258)
-    _0x010f(_0x025c, _0x0133(_0x0258, (__tsG_m("\91\181\0\102\176\23\110"))))
-    _0x00f8(_0x0258, _0x025c, 10)
-    _0x010f(_0x025c, _0x0140(_0x0258, _0x025a, _0x0087, 36, _0x01d6,
-        function() return _0x0053.theme_art end,
-        function(_0x025d)
-            local _0x025e = _0x01d6[_0x025d]
-            _0x0053.theme_art = _0x025d
-            _0x0053.accent, _0x0053.wintone, _0x0053.blur, _0x0053.opacity, _0x0053.glow, _0x0053.ui_round = _0x025e.accent, _0x025e.wintone, _0x025e.blur, _0x025e.opacity, _0x025e.glow, _0x025e.ui_round
-            _0x0053.ui_rgb = 0
-            _0x008e()
-            for _0x025f, _0x0260 in ipairs(_0x0098) do _0x0260.dirty = true end
-            _0x008c(); _0x006d(); _0x0126((__tsG_m("\95\178\252\102\191\243\109\184\30\104\207")))
+local posIdx = 2
+local function buildAppearance(tree, vb, page)
+    local c0, v0 = glassCard(tree)
+    vadd(v0, sectionHeader(tree, "presets"))
+    vgap(tree, v0, 10)
+    vadd(v0, segmentedControl(tree, page, INNER_W, 36, PRESETS,
+        function() return S.theme_art end,
+        function(idx)
+            local p = PRESETS[idx]
+            S.theme_art = idx
+            S.accent, S.wintone, S.blur, S.opacity, S.glow, S.ui_round = p.accent, p.wintone, p.blur, p.opacity, p.glow, p.ui_round
+            S.ui_rgb = 0
+            syncAllSliders()
+            for _, tg in ipairs(toggles) do tg.dirty = true end
+            applyAppearance(); saveSettings(); showToast("toastPreset")
         end))
-    _0x00f8(_0x0258, _0x025c, 10)
-    _0x010f(_0x025c, _0x0193(_0x0258, _0x025a, (__tsG_m("\76\181\15\66\185\247\100\199\23\104")),
-        function() return _0x0053.theme_art_on == 1 end,
-        function(_0x0261) _0x0053.theme_art_on = _0x0261 and 1 or 0; _0x008c(); _0x006d() end))
-    _0x00f8(_0x0258, _0x025c, 8)
-    _0x010f(_0x025c, _0x01ae(_0x0258, _0x025a, (__tsG_m("\76\181\15\52\183\19\99\180\254\111")), 10, 100, 5,
-        function() return _0x0053.theme_art_a end, function(_0x0262) _0x0053.theme_art_a = _0x0262; _0x008c() end,
-        function(_0x0263) return string.format((__tsG_m("\16\167\192\24")), math.floor(_0x0263 + 0.5)) end))
-    _0x00f8(_0x0258, _0x025c, 10)
-    _0x010f(_0x025c, _0x00be(_0x0258, (__tsG_m("\95\178\9\88\151\5\103")), 11.5, true, _0x0034(_0x003f.muted), true))
-    _0x00f8(_0x0258, _0x025c, 6)
-    _0x010f(_0x025c, _0x0140(_0x0258, _0x025a, _0x0087, 32,
-        { { key = (__tsG_m("\98\183\204")) }, { key = (__tsG_m("\98\183\205")) }, { key = (__tsG_m("\98\183\206")) }, { key = (__tsG_m("\98\183\207")) } },
-        function() return _0x0053.wintone end,
-        function(_0x0264) _0x0053.wintone = _0x0264; _0x008c(); _0x006d() end))
-    _0x00f8(_0x0258, _0x025c, 10)
-    _0x010f(_0x025c, _0x00be(_0x0258, (__tsG_m("\76\166\254\88\185\23")), 11.5, true, _0x0034(_0x003f.muted), true))
-    _0x00f8(_0x0258, _0x025c, 6)
-    _0x010f(_0x025c, _0x0172(_0x0258, _0x025a))
-    _0x00f8(_0x0258, _0x025c, 8)
-    _0x010f(_0x025c, _0x0193(_0x0258, _0x025a, (__tsG_m("\93\170\253\71\180\23\103\184")),
-        function() return _0x0053.ui_rgb == 1 end,
-        function(_0x0265) _0x0053.ui_rgb = _0x0265 and 1 or 0; _0x008c(); _0x006d() end))
-    _0x00f8(_0x0258, _0x025c, 8)
-    _0x010f(_0x025c, _0x01ae(_0x0258, _0x025a, (__tsG_m("\93\170\253\70\187\7")), 5, 80, 5,
-        function() return _0x0053.ui_rgb_s end, function(_0x0266) _0x0053.ui_rgb_s = _0x0266 end,
-        function(_0x0267) return string.format((__tsG_m("\16\113\205\89\195")), _0x0267 / 20) end))
-    _0x010f(_0x0259, _0x025b)
+    vgap(tree, v0, 10)
+    vadd(v0, toggleRow(tree, page, "artOnTitle",
+        function() return S.theme_art_on == 1 end,
+        function(on) S.theme_art_on = on and 1 or 0; applyAppearance(); saveSettings() end))
+    vgap(tree, v0, 8)
+    vadd(v0, sliderRow(tree, page, "artAlphaSl", 10, 100, 5,
+        function() return S.theme_art_a end, function(v) S.theme_art_a = v; applyAppearance() end,
+        function(v) return string.format("%d%%", math.floor(v + 0.5)) end))
+    vgap(tree, v0, 10)
+    vadd(v0, label(tree, "toneLbl", 11.5, true, rgb(C.muted), true))
+    vgap(tree, v0, 6)
+    vadd(v0, segmentedControl(tree, page, INNER_W, 32,
+        { { key = "wt1" }, { key = "wt2" }, { key = "wt3" }, { key = "wt4" } },
+        function() return S.wintone end,
+        function(idx) S.wintone = idx; applyAppearance(); saveSettings() end))
+    vgap(tree, v0, 10)
+    vadd(v0, label(tree, "accent", 11.5, true, rgb(C.muted), true))
+    vgap(tree, v0, 6)
+    vadd(v0, swatchRow(tree, page))
+    vgap(tree, v0, 8)
+    vadd(v0, toggleRow(tree, page, "rgbTitle",
+        function() return S.ui_rgb == 1 end,
+        function(on) S.ui_rgb = on and 1 or 0; applyAppearance(); saveSettings() end))
+    vgap(tree, v0, 8)
+    vadd(v0, sliderRow(tree, page, "rgbSpd", 5, 80, 5,
+        function() return S.ui_rgb_s end, function(v) S.ui_rgb_s = v end,
+        function(v) return string.format("%.2fx", v / 20) end))
+    vadd(vb, c0)
 
-    _0x00f8(_0x0258, _0x0259, 14)
+    vgap(tree, vb, 14)
 
-    local _0x0268, _0x0269 = _0x0128(_0x0258)
-    _0x010f(_0x0269, _0x0133(_0x0258, (__tsG_m("\90\179\15\92\174\22"))))
-    _0x00f8(_0x0258, _0x0269, 10)
-    _0x010f(_0x0269, _0x01ae(_0x0258, _0x025a, (__tsG_m("\77\175\16\101")), 0, 90, 1,
-        function() return _0x0053.blur end, function(_0x026a) _0x0053.blur = _0x026a; _0x008c() end,
-        function(_0x026b) return string.format((__tsG_m("\16\167\187\99\195")), math.floor(_0x026b + 0.5)) end))
-    _0x00f8(_0x0258, _0x0269, 10)
-    _0x010f(_0x0269, _0x01ae(_0x0258, _0x025a, (__tsG_m("\90\179\252\86\180\23\116")), 15, 95, 1,
-        function() return _0x0053.opacity end, function(_0x026c) _0x0053.opacity = _0x026c; _0x008c() end,
-        function(_0x026d) return string.format((__tsG_m("\16\167\192\24")), math.floor(_0x026d + 0.5)) end))
-    _0x00f8(_0x0258, _0x0269, 10)
-    _0x010f(_0x0269, _0x01ae(_0x0258, _0x025a, (__tsG_m("\82\175\10\106")), 0, 100, 1,
-        function() return _0x0053.glow end, function(_0x026e) _0x0053.glow = _0x026e; _0x008c() end,
-        function(_0x026f) return string.format((__tsG_m("\16\167\192\24")), math.floor(_0x026f + 0.5)) end))
-    _0x00f8(_0x0258, _0x0269, 10)
-    _0x010f(_0x0269, _0x01ae(_0x0258, _0x025a, (__tsG_m("\94\166\252\95\176")), 75, 125, 5,
-        function() return _0x0053.scale end, function(_0x0270) _0x0053.scale = _0x0270; _0x008c() end,
-        function(_0x0271) return string.format((__tsG_m("\16\113\205\89\195")), _0x0271 / 100) end))
-    _0x00f8(_0x0258, _0x0269, 10)
-    _0x010f(_0x0269, _0x01ae(_0x0258, _0x025a, (__tsG_m("\96\172\237\98\192\17\95")), 8, 28, 1,
-        function() return _0x0053.ui_round end, function(_0x0272) _0x0053.ui_round = _0x0272; _0x008c() end,
-        function(_0x0273) return string.format((__tsG_m("\16\167\187\99\195")), math.floor(_0x0273 + 0.5)) end))
-    _0x00f8(_0x0258, _0x0269, 8)
-    _0x010f(_0x0269, _0x0193(_0x0258, _0x025a, (__tsG_m("\76\177\4\96\159\12\111\191\16")),
-        function() return _0x0053.anim == 1 end,
-        function(_0x0274) _0x0053.anim = _0x0274 and 1 or 0; _0x006d() end))
-    _0x00f8(_0x0258, _0x0269, 4)
-    _0x010f(_0x0269, _0x0193(_0x0258, _0x025a, (__tsG_m("\94\171\0\88\185\247\100\199\23\104")),
-        function() return _0x0053.sheen == 1 end,
-        function(_0x0275) _0x0053.sheen = _0x0275 and 1 or 0; _0x008c(); _0x006d() end))
-    _0x00f8(_0x0258, _0x0269, 10)
-    local _0x0276 = { (__tsG_m("\87\168\1\103")), (__tsG_m("\78\168\9\103\176\21")), (__tsG_m("\93\172\2\91\191")) }
-    _0x010f(_0x0269, _0x0140(_0x0258, _0x025a, _0x0087, 34,
-        { { key = (__tsG_m("\87\168\1\103")) }, { key = (__tsG_m("\78\168\9\103\176\21")) }, { key = (__tsG_m("\93\172\2\91\191")) } },
-        function() return _0x0256 end,
-        function(_0x0277) _0x0256 = _0x0277; _0x008d(_0x0276[_0x0277], true); _0x0126((__tsG_m("\95\178\252\102\191\240\106\201\16\103"))) end))
-    _0x00f8(_0x0258, _0x0269, 12)
-    local _0x0278 = _0x00ae((__tsG_m("\51\178\13\92\197\18\105\199\12\111\157\34\131")), _0x0258)
-    _0x0108(_0x0278, _0x01c4(_0x0258, _0x025a, (__tsG_m("\94\164\17\88\153\18\114")), function()
-        _0x006d(); _0x0126((__tsG_m("\95\178\252\102\191\246\92\201\16\103")))
+    local c2, v2 = glassCard(tree)
+    vadd(v2, sectionHeader(tree, "optics"))
+    vgap(tree, v2, 10)
+    vadd(v2, sliderRow(tree, page, "blur", 0, 90, 1,
+        function() return S.blur end, function(v) S.blur = v; applyAppearance() end,
+        function(v) return string.format("%d px", math.floor(v + 0.5)) end))
+    vgap(tree, v2, 10)
+    vadd(v2, sliderRow(tree, page, "opacity", 15, 95, 1,
+        function() return S.opacity end, function(v) S.opacity = v; applyAppearance() end,
+        function(v) return string.format("%d%%", math.floor(v + 0.5)) end))
+    vgap(tree, v2, 10)
+    vadd(v2, sliderRow(tree, page, "glow", 0, 100, 1,
+        function() return S.glow end, function(v) S.glow = v; applyAppearance() end,
+        function(v) return string.format("%d%%", math.floor(v + 0.5)) end))
+    vgap(tree, v2, 10)
+    vadd(v2, sliderRow(tree, page, "scale", 75, 125, 5,
+        function() return S.scale end, function(v) S.scale = v; applyAppearance() end,
+        function(v) return string.format("%.2fx", v / 100) end))
+    vgap(tree, v2, 10)
+    vadd(v2, sliderRow(tree, page, "uiRound", 8, 28, 1,
+        function() return S.ui_round end, function(v) S.ui_round = v; applyAppearance() end,
+        function(v) return string.format("%d px", math.floor(v + 0.5)) end))
+    vgap(tree, v2, 8)
+    vadd(v2, toggleRow(tree, page, "animTitle",
+        function() return S.anim == 1 end,
+        function(on) S.anim = on and 1 or 0; saveSettings() end))
+    vgap(tree, v2, 4)
+    vadd(v2, toggleRow(tree, page, "sheenTitle",
+        function() return S.sheen == 1 end,
+        function(on) S.sheen = on and 1 or 0; applyAppearance(); saveSettings() end))
+    vgap(tree, v2, 10)
+    local posNames = { "left", "center", "right" }
+    vadd(v2, segmentedControl(tree, page, INNER_W, 34,
+        { { key = "left" }, { key = "center" }, { key = "right" } },
+        function() return posIdx end,
+        function(idx) posIdx = idx; placeWindow(posNames[idx], true); showToast("toastMoved") end))
+    vgap(tree, v2, 12)
+    local row = new("HorizontalBox", tree)
+    hadd(row, glassActionBtn(tree, page, "saveNow", function()
+        saveSettings(); showToast("toastSaved")
     end, true), false, 10)
-    _0x0108(_0x0278, _0x01c4(_0x0258, _0x025a, (__tsG_m("\93\168\14\88\191\228\103\191")), function()
-        _0x009d = nil
-        _0x0090(false)
-        _0x0053.theme_art, _0x0053.theme_art_on, _0x0053.theme_art_a = 1, 1, 80
-        _0x0053.accent, _0x0053.wintone, _0x0053.blur, _0x0053.opacity, _0x0053.glow, _0x0053.scale, _0x0053.ui_round = 1, 1, 48, 72, 78, 100, 18
-        _0x0053.ui_rgb, _0x0053.ui_rgb_s, _0x0053.sheen, _0x0053.anim = 0, 18, 1, 1
-        _0x0053.aim_on, _0x0053.aim_preset, _0x0053.aim_mode, _0x0053.aim_on_panic, _0x0053.aim_human = 0, 1, 1, 1, 1
-        _0x0053.aim_silent_flick, _0x0053.aim_wallshot, _0x0053.aim_act, _0x0053.aim_part, _0x0053.aim_prio, _0x0053.aim_vis, _0x0053.aim_target_line = 0, 0, 1, 1, 1, 1, 0
-        _0x0053.aim_smooth, _0x0053.aim_dead, _0x0053.aim_switch_ms, _0x0053.aim_pred, _0x0053.aim_pred_ms = 6.5, 10, 180, 1, 75
-        _0x0002.resetWeaponMods(_0x0053)
-        _0x0053.esp_preset, _0x0053.esp_on, _0x0053.esp_style, _0x0053.esp_thick, _0x0053.esp_corner_len, _0x0053.esp_round = 1, 1, 1, 1.6, 25, 6
-        _0x0053.esp_glow, _0x0053.esp_glow_str, _0x0053.esp_glow_rad, _0x0053.esp_pulse, _0x0053.esp_fill_a = 1, 65, 12, 1, 7
-        _0x0053.esp_tag_style, _0x0053.esp_font, _0x0053.esp_name, _0x0053.esp_id = 1, 10.5, 1, 1
-        _0x0053.esp_bars, _0x0053.esp_bar_pos, _0x0053.esp_bar_w, _0x0053.esp_hp_col = 1, 1, 3, 1
-        _0x0053.esp_info, _0x0053.esp_lines, _0x0053.esp_target, _0x0053.esp_arrows, _0x0053.esp_arrow_rad, _0x0053.esp_vis, _0x0053.esp_dist = 1, 0, 1, 1, 170, 1, 500
-        _0x0053.fov_draw, _0x0053.fov_hip_inf, _0x0053.fov_hip, _0x0053.fov_ads, _0x0053.fov_alpha, _0x0053.fov_thick = 1, 1, 190, 85, 65, 1.5
-        _0x0053.fov_autoxh, _0x0053.fov_off_x, _0x0053.fov_off_y, _0x0053.watermark, _0x0053.wm_pos = 1, 0, 0, 1, 1
-        _0x0053.key_menu, _0x0053.key_panic, _0x0053.key_car, _0x0053.key_esp, _0x0053.key_aim, _0x0053.key_aim_hold = (__tsG_m("\51\146\232\56")), (__tsG_m("\49\121")), (__tsG_m("\61")), (__tsG_m("\57\146\233\56")), (__tsG_m("\57\146\233\56")), (__tsG_m("\61\144\221"))
-        _0x0054()
-        _0x008e(); _0x0180()
-        for _0x0279, _0x027a in ipairs(_0x0098) do _0x027a.dirty = true end
-        _0x008c(); _0x006d(); _0x0126((__tsG_m("\95\178\252\102\191\245\96\198\16\119")))
+    hadd(row, glassActionBtn(tree, page, "resetAll", function()
+        rebindField = nil
+        setInputModeForMenu(false)
+        S.theme_art, S.theme_art_on, S.theme_art_a = 1, 1, 80
+        S.accent, S.wintone, S.blur, S.opacity, S.glow, S.scale, S.ui_round = 1, 1, 48, 72, 78, 100, 18
+        S.ui_rgb, S.ui_rgb_s, S.sheen, S.anim = 0, 18, 1, 1
+        S.aim_on, S.aim_preset, S.aim_mode, S.aim_on_panic, S.aim_human = 0, 1, 1, 1, 1
+        S.aim_hitbox, S.aim_hitbox_scale = 0, 1.6
+        S.aim_silent_flick, S.aim_wallshot, S.aim_act, S.aim_part, S.aim_prio, S.aim_vis, S.aim_target_line = 0, 0, 1, 1, 1, 1, 0
+        S.aim_smooth, S.aim_dead, S.aim_switch_ms, S.aim_pred, S.aim_pred_ms = 6.5, 10, 180, 1, 75
+        CheatCore.resetWeaponMods(S)
+        S.esp_preset, S.esp_on, S.esp_style, S.esp_thick, S.esp_corner_len, S.esp_round = 1, 1, 1, 1.6, 25, 6
+        S.esp_glow, S.esp_glow_str, S.esp_glow_rad, S.esp_pulse, S.esp_fill_a = 1, 65, 12, 1, 7
+        S.esp_tag_style, S.esp_font, S.esp_name, S.esp_id = 1, 10.5, 1, 1
+        S.esp_bars, S.esp_bar_pos, S.esp_bar_w, S.esp_hp_col = 1, 1, 3, 1
+        S.esp_info, S.esp_lines, S.esp_target, S.esp_arrows, S.esp_arrow_rad, S.esp_vis, S.esp_dist = 1, 0, 1, 1, 170, 1, 500
+        S.fov_draw, S.fov_hip_inf, S.fov_hip, S.fov_ads, S.fov_alpha, S.fov_thick = 1, 1, 190, 85, 65, 1.5
+        S.fov_autoxh, S.fov_off_x, S.fov_off_y, S.watermark, S.wm_pos = 1, 0, 0, 1, 1
+        S.key_menu, S.key_panic, S.key_car, S.key_esp, S.key_aim, S.key_aim_hold = "HOME", "F6", "R", "NONE", "NONE", "RMB"
+        syncAimUeKey()
+        syncAllSliders(); refreshAllHotkeyLabels()
+        for _, tg in ipairs(toggles) do tg.dirty = true end
+        applyAppearance(); saveSettings(); showToast("toastReset")
     end, false), false, 10)
-    _0x0108(_0x0278, _0x01c4(_0x0258, _0x025a, (__tsG_m("\93\168\253\104\180\15\95\155\32\103")), function()
-        local _0x027b = _0x0026()
-        if _0x027b then _0x0002.build(_0x027b, _0x0093) end
-        _0x0126((__tsG_m("\95\178\252\102\191\245\96\181\32\108\199\39")))
+    hadd(row, glassActionBtn(tree, page, "rebuildHud", function()
+        local pc = playerController()
+        if pc then CheatCore.build(pc, texCache) end
+        showToast("toastRebuilt")
     end, false))
-    _0x010f(_0x0269, _0x0278)
-    _0x010f(_0x0259, _0x0268)
+    vadd(v2, row)
+    vadd(vb, c2)
 end
 
 ------------------------------------------------------------------------
 -- Сайдбар
 ------------------------------------------------------------------------
-local function _0x027c(_0x027d)
-    local _0x027e = _0x00ae((__tsG_m("\58\185\0\101\183\4\116")), _0x027d)
+local function buildSidebar(tree)
+    local sideOv = new("Overlay", tree)
 
-    local _0x027f = _0x00d1(_0x027d, _0x0034(_0x003f.side, 0.34), 20, nil, { _0x007e, 18, _0x007e, 14 })
-    _0x0101(_0x027e, _0x027f, 0, 0)
+    local sideBase = panel(tree, rgb(C.side, 0.34), 20, nil, { SIDE_IN_PAD, 18, SIDE_IN_PAD, 14 })
+    overlayAdd(sideOv, sideBase, 0, 0)
 
-    local _0x0280, _0x0281 = _0x00d9(_0x027d, (__tsG_m("\94\172\255\88\173\4\109\178\23\104\201\38")), 44 / 256, 0.92)
-    _0x0101(_0x027e, _0x0280, 0, 0, _0x0281 and { -6, -6, -6, -6 } or nil)
-    _0x0092.sideBase = _0x027f
-    _0x0092.sideLens = _0x0281 and _0x0280 or nil
+    local sideLens, isTex = lensImage(tree, "sidebar_lens", 44 / 256, 0.92)
+    overlayAdd(sideOv, sideLens, 0, 0, isTex and { -6, -6, -6, -6 } or nil)
+    ui.sideBase = sideBase
+    ui.sideLens = isTex and sideLens or nil
 
-    local _0x0282 = _0x00ae((__tsG_m("\65\168\13\103\180\6\92\191\237\114\211")), _0x027d)
-    _0x027f:SetContent(_0x0282)
+    local svb = new("VerticalBox", tree)
+    sideBase:SetContent(svb)
 
-    local _0x0283 = _0x00ae((__tsG_m("\51\178\13\92\197\18\105\199\12\111\157\34\131")), _0x027d)
-    local _0x0284 = _0x00ae((__tsG_m("\58\185\0\101\183\4\116")), _0x027d)
-    local _0x0285 = _0x00d1(_0x027d, _0x0034(_0x003f.white, 0.14), 11, _0x0034(_0x003f.white, 0.22), nil, 1.0)
-    local _0x0286 = _0x00e2(_0x027d, (__tsG_m("\84\166\10\82\173\21\92\193\15")), 18, 18, _0x0034(_0x003f.white, 0.98))
-    _0x0101(_0x0284, _0x00ed(_0x027d, _0x0285, 36, 36), 0, 0)
-    _0x0101(_0x0284, _0x0286, 2, 2)
-    _0x009a[#_0x009a + 1] = function()
-        _0x0285:SetBrushColor(_0x0053.accent == 2 and _0x0034(_0x003f.white, 0.18) or _0x0058(0.75))
+    local logo = new("HorizontalBox", tree)
+    local badgeOv = new("Overlay", tree)
+    local badgeBg = panel(tree, rgb(C.white, 0.14), 11, rgb(C.white, 0.22), nil, 1.0)
+    local brandIco = spriteImage(tree, "ico_brand", 18, 18, rgb(C.white, 0.98))
+    overlayAdd(badgeOv, sized(tree, badgeBg, 36, 36), 0, 0)
+    overlayAdd(badgeOv, brandIco, 2, 2)
+    accentHooks[#accentHooks + 1] = function()
+        badgeBg:SetBrushColor(S.accent == 2 and rgb(C.white, 0.18) or accent(0.75))
     end
-    _0x0108(_0x0283, _0x00ed(_0x027d, _0x0284, 36, 36), false, 12)
+    hadd(logo, sized(tree, badgeOv, 36, 36), false, 12)
 
-    local _0x0287 = _0x00ae((__tsG_m("\65\168\13\103\180\6\92\191\237\114\211")), _0x027d)
-    _0x010f(_0x0287, _0x00be(_0x027d, (__tsG_m("\77\181\252\97\175")), 14.5, true, _0x0034(_0x003f.text), true))
-    _0x00f8(_0x027d, _0x0287, 2)
-    _0x010f(_0x0287, _0x00be(_0x027d, (__tsG_m("\77\181\252\97\175\246\112\181")), 9.5, false, _0x0034(_0x003f.muted), true))
-    _0x0108(_0x0283, _0x0287, true)
-    _0x010f(_0x0282, _0x0283)
+    local lvb = new("VerticalBox", tree)
+    vadd(lvb, label(tree, "brand", 14.5, true, rgb(C.text), true))
+    vgap(tree, lvb, 2)
+    vadd(lvb, label(tree, "brandSub", 9.5, false, rgb(C.muted), true))
+    hadd(logo, lvb, true)
+    vadd(svb, logo)
 
-    _0x00f8(_0x027d, _0x0282, 20)
+    vgap(tree, svb, 20)
 
-    local _0x0288 = _0x00ae((__tsG_m("\58\185\0\101\183\4\116")), _0x027d)
+    local navOverlay = new("Overlay", tree)
 
-    local _0x0289, _0x028a = _0x0138(_0x027d, _0x007f, _0x0080, 0.16, 11)
-    _0x0092.navPill = _0x0289
-    _0x009a[#_0x009a + 1] = function()
-        local _0x028b = _0x0056()
-        _0x028a:SetBrushColor(_0x0037(_0x0034(_0x003f.white, 0.10), _0x0058(_0x028b.pillAlpha + 0.12), (_0x0053.accent == 2 and _0x0053.ui_rgb == 0) and 0.28 or 0.78))
+    local pillOv, pillFill = buildGlassCapsule(tree, NAV_W, NAV_H, 0.16, 11)
+    ui.navPill = pillOv
+    accentHooks[#accentHooks + 1] = function()
+        local th = curTheme()
+        pillFill:SetBrushColor(mixColor(rgb(C.white, 0.10), accent(th.pillAlpha + 0.12), (S.accent == 2 and S.ui_rgb == 0) and 0.28 or 0.78))
         pcall(function()
-            local _0x028c = _0x028a.Background.OutlineSettings.Color.SpecifiedColor
-            local _0x028d = _0x0058(0.55)
-            _0x028c.R, _0x028c.G, _0x028c.B, _0x028c.A = _0x028d.R, _0x028d.G, _0x028d.B, 0.55
+            local oc = pillFill.Background.OutlineSettings.Color.SpecifiedColor
+            local a = accent(0.55)
+            oc.R, oc.G, oc.B, oc.A = a.R, a.G, a.B, 0.55
         end)
     end
-    _0x0101(_0x0288, _0x00ed(_0x027d, _0x0289, _0x007f, _0x0080), 1, 1)
+    overlayAdd(navOverlay, sized(tree, pillOv, NAV_W, NAV_H), 1, 1)
 
-    local _0x028e = _0x00ae((__tsG_m("\65\168\13\103\180\6\92\191\237\114\211")), _0x027d)
-    _0x0101(_0x0288, _0x028e, 0, 1)
+    local navVb = new("VerticalBox", tree)
+    overlayAdd(navOverlay, navVb, 0, 1)
 
-    for _0x028f, _0x0290 in ipairs(_0x01d5) do
-        local _0x0291 = _0x00ae((__tsG_m("\51\178\13\92\197\18\105\199\12\111\157\34\131")), _0x027d)
-        local _0x0292, _0x0293 = _0x00e2(_0x027d, _0x0290.tex, 19, 19, _0x0034(_0x003f.text2, 0.85))
-        _0x0108(_0x0291, _0x0292, false, 12)
-        local _0x0294 = _0x00be(_0x027d, _0x0290.key, 13, true, _0x0034(_0x003f.text2), true)
-        _0x0108(_0x0291, _0x0294, true)
+    for i, p in ipairs(PAGES) do
+        local hb = new("HorizontalBox", tree)
+        local icoBox, icoImg = spriteImage(tree, p.tex, 19, 19, rgb(C.text2, 0.85))
+        hadd(hb, icoBox, false, 12)
+        local name = label(tree, p.key, 13, true, rgb(C.text2), true)
+        hadd(hb, name, true)
 
-        local _0x0295 = _0x00d1(_0x027d, _0x0034(_0x003f.white, 0), 11, nil, { 14, 0, 12, 0 })
-        _0x0295:SetContent(_0x0291)
-        local _0x0296 = _0x0116(_0x027d, 11, _0x00ed(_0x027d, _0x0295, _0x007f, _0x0080))
-        pcall(function() _0x0296:SetRenderTransformPivot({ X = 0.5, Y = 0.5 }) end)
+        local rowPad = panel(tree, rgb(C.white, 0), 11, nil, { 14, 0, 12, 0 })
+        rowPad:SetContent(hb)
+        local btn = button(tree, 11, sized(tree, rowPad, NAV_W, NAV_H))
+        pcall(function() btn:SetRenderTransformPivot({ X = 0.5, Y = 0.5 }) end)
 
-        _0x028e:AddChildToVerticalBox(_0x00ed(_0x027d, _0x0296, _0x007f, _0x0080))
-        if _0x028f < #_0x01d5 then _0x00f8(_0x027d, _0x028e, _0x0081) end
+        navVb:AddChildToVerticalBox(sized(tree, btn, NAV_W, NAV_H))
+        if i < #PAGES then vgap(tree, navVb, NAV_GAP) end
 
-        _0x011f(_0x0296, 0, function()
-            if _0x0053.page ~= _0x028f then
-                if _0x009d ~= nil then
-                    _0x009d = nil
-                    _0x0090(false)
-                    _0x0180()
+        clickable(btn, 0, function()
+            if S.page ~= i then
+                if rebindField ~= nil then
+                    rebindField = nil
+                    setInputModeForMenu(false)
+                    refreshAllHotkeyLabels()
                 end
-                _0x0053.page = _0x028f
-                _0x00a0.pageT = 0
-                _0x006d()
+                S.page = i
+                anim.pageT = 0
+                saveSettings()
             end
-        end, function(_0x0297, _0x0298, _0x0299)
-            local _0x029a = _0x0297 * (1 - _0x0299)
-            _0x0295:SetBrushColor(_0x0034(_0x003f.white, 0.055 * _0x029a))
-            local _0x029b = _0x0037(_0x0034(_0x003f.muted, 0.88), _0x0034(_0x003f.white, 1), math.max(_0x0299, _0x0297 * 0.75))
-            pcall(function() _0x0293:SetColorAndOpacity(_0x029b) end)
-            _0x00b4(_0x0294, _0x0037(_0x0034(_0x003f.text2), _0x0034(_0x003f.text), math.max(_0x0299, _0x0297 * 0.75)))
-            local _0x029c = 1.0 - 0.025 * _0x0298
-            pcall(function() _0x0296:SetRenderScale({ X = _0x029c, Y = _0x029c }) end)
-        end, function() return _0x0053.page == _0x028f end)
+        end, function(h, pr, a)
+            local hoverOnly = h * (1 - a)
+            rowPad:SetBrushColor(rgb(C.white, 0.055 * hoverOnly))
+            local col = mixColor(rgb(C.muted, 0.88), rgb(C.white, 1), math.max(a, h * 0.75))
+            pcall(function() icoImg:SetColorAndOpacity(col) end)
+            setTextColor(name, mixColor(rgb(C.text2), rgb(C.text), math.max(a, h * 0.75)))
+            local sc = 1.0 - 0.025 * pr
+            pcall(function() btn:SetRenderScale({ X = sc, Y = sc }) end)
+        end, function() return S.page == i end)
     end
 
-    _0x010f(_0x0282, _0x0288)
-    _0x010f(_0x0282, _0x00f3(_0x027d, 1, 1), 0, 0, true)
+    vadd(svb, navOverlay)
+    vadd(svb, spacer(tree, 1, 1), 0, 0, true)
 
-    local _0x029d = { { key = (__tsG_m("\61\152")), isKey = false }, { key = (__tsG_m("\48\145")), isKey = false } }
-    _0x010f(_0x0282, _0x0140(_0x027d, 0, _0x007f, 34, _0x029d,
-        function() return _0x0053.lang end,
-        function(_0x029e) _0x0053.lang = _0x029e; _0x006d() end))
+    local langItems = { { key = "RU", isKey = false }, { key = "EN", isKey = false } }
+    vadd(svb, segmentedControl(tree, 0, NAV_W, 34, langItems,
+        function() return S.lang end,
+        function(idx) S.lang = idx; saveSettings() end))
 
-    _0x00f8(_0x027d, _0x0282, 10)
+    vgap(tree, svb, 10)
 
-    local _0x029f = _0x00ae((__tsG_m("\51\178\13\92\197\18\105\199\12\111\157\34\131")), _0x027d)
-    local _0x02a0 = _0x00d1(_0x027d, _0x0058(0.95), 3)
-    _0x0092.statusDot = _0x02a0
-    _0x009a[#_0x009a + 1] = function()
-        _0x02a0:SetBrushColor(_0x0058(0.95))
+    local foot = new("HorizontalBox", tree)
+    local dot = panel(tree, accent(0.95), 3)
+    ui.statusDot = dot
+    accentHooks[#accentHooks + 1] = function()
+        dot:SetBrushColor(accent(0.95))
     end
-    _0x0108(_0x029f, _0x00ed(_0x027d, _0x02a0, 6, 6), false, 8)
-    _0x0108(_0x029f, _0x00be(_0x027d, (__tsG_m("\81\178\10\103\176\21")), 10.5, true, _0x0034(_0x003f.muted), true, 20), true)
-    local _0x02a1 = _0x00d1(_0x027d, _0x0034(_0x003f.white, 0), nil, nil, { 6, 2, 6, 2 })
-    _0x02a1:SetContent(_0x029f)
-    _0x010f(_0x0282, _0x02a1)
+    hadd(foot, sized(tree, dot, 6, 6), false, 8)
+    hadd(foot, label(tree, "footer", 10.5, true, rgb(C.muted), true, 20), true)
+    local footPad = panel(tree, rgb(C.white, 0), nil, nil, { 6, 2, 6, 2 })
+    footPad:SetContent(foot)
+    vadd(svb, footPad)
 
-    return _0x00ed(_0x027d, _0x027e, _0x007d, _0x007b - _0x007c * 2)
+    return sized(tree, sideOv, SIDE_W, H - WIN_PAD * 2)
 end
 
 ------------------------------------------------------------------------
 -- Правая область контента
 ------------------------------------------------------------------------
-local function _0x02a2(_0x02a3)
-    local _0x02a4 = _0x00ae((__tsG_m("\58\185\0\101\183\4\116")), _0x02a3)
-    local _0x02a5 = _0x00d1(_0x02a3, _0x0034(_0x003f.white, 0), nil, nil, { 24, 6, 16, 6 })
-    _0x0101(_0x02a4, _0x02a5, 0, 0)
+local function buildContent(tree)
+    local rootOv = new("Overlay", tree)
+    local content = panel(tree, rgb(C.white, 0), nil, nil, { 24, 6, 16, 6 })
+    overlayAdd(rootOv, content, 0, 0)
 
-    local _0x02a6 = _0x00ae((__tsG_m("\65\168\13\103\180\6\92\191\237\114\211")), _0x02a3)
-    _0x02a5:SetContent(_0x02a6)
+    local cvb = new("VerticalBox", tree)
+    content:SetContent(cvb)
 
-    local _0x02a7 = _0x00ae((__tsG_m("\51\178\13\92\197\18\105\199\12\111\157\34\131")), _0x02a3)
-    local _0x02a8 = _0x00ae((__tsG_m("\65\168\13\103\180\6\92\191\237\114\211")), _0x02a3)
-    _0x0092.title = _0x00be(_0x02a3, (__tsG_m("")), 23, true, _0x0034(_0x003f.text))
-    _0x0092.subtitle = _0x00be(_0x02a3, (__tsG_m("")), 12, false, _0x0034(_0x003f.muted))
-    _0x010f(_0x02a8, _0x0092.title)
-    _0x00f8(_0x02a3, _0x02a8, 3)
-    _0x010f(_0x02a8, _0x0092.subtitle)
-    _0x0092.headerText = _0x02a8
+    local header = new("HorizontalBox", tree)
+    local tvb = new("VerticalBox", tree)
+    ui.title = label(tree, "", 23, true, rgb(C.text))
+    ui.subtitle = label(tree, "", 12, false, rgb(C.muted))
+    vadd(tvb, ui.title)
+    vgap(tree, tvb, 3)
+    vadd(tvb, ui.subtitle)
+    ui.headerText = tvb
 
-    _0x0092.drag = _0x0116(_0x02a3, 10, _0x00ed(_0x02a3, _0x02a8, _0x0083 - _0x008b - 14, nil))
-    _0x0108(_0x02a7, _0x0092.drag, true, 14)
+    ui.drag = button(tree, 10, sized(tree, tvb, CONTENT_W - CLOSE_SZ - 14, nil))
+    hadd(header, ui.drag, true, 14)
 
-    local _0x02a9 = _0x00ae((__tsG_m("\58\185\0\101\183\4\116")), _0x02a3)
-    local _0x02aa = _0x00d1(_0x02a3, _0x0034(_0x003f.white, 0.08), _0x008b * 0.5, _0x0034(_0x003f.white, 0.16), nil, 1.0)
-    local _0x02ab, _0x02ac = _0x00e2(_0x02a3, (__tsG_m("\84\166\10\82\174\15\106\198\16")), 12, 12, _0x0034(_0x003f.text2, 0.9))
-    _0x0101(_0x02a9, _0x00ed(_0x02a3, _0x02aa, _0x008b, _0x008b), 0, 0)
-    _0x0101(_0x02a9, _0x02ab, 2, 2)
+    local closeOv = new("Overlay", tree)
+    local closeBg = panel(tree, rgb(C.white, 0.08), CLOSE_SZ * 0.5, rgb(C.white, 0.16), nil, 1.0)
+    local closeIco, closeImg = spriteImage(tree, "ico_close", 12, 12, rgb(C.text2, 0.9))
+    overlayAdd(closeOv, sized(tree, closeBg, CLOSE_SZ, CLOSE_SZ), 0, 0)
+    overlayAdd(closeOv, closeIco, 2, 2)
 
-    local _0x02ad = _0x0116(_0x02a3, _0x008b * 0.5, _0x00ed(_0x02a3, _0x02a9, _0x008b, _0x008b))
-    pcall(function() _0x02ad:SetRenderTransformPivot({ X = 0.5, Y = 0.5 }) end)
-    _0x0108(_0x02a7, _0x00ed(_0x02a3, _0x02ad, _0x008b, _0x008b))
+    local closeBtn = button(tree, CLOSE_SZ * 0.5, sized(tree, closeOv, CLOSE_SZ, CLOSE_SZ))
+    pcall(function() closeBtn:SetRenderTransformPivot({ X = 0.5, Y = 0.5 }) end)
+    hadd(header, sized(tree, closeBtn, CLOSE_SZ, CLOSE_SZ))
 
-    _0x011f(_0x02ad, 0, function() _0x0092.requestClose = true end, function(_0x02ae, _0x02af)
-        _0x02aa:SetBrushColor(_0x0037(_0x0034(_0x003f.white, 0.08), _0x0058(0.55), _0x02ae))
-        pcall(function() _0x02ac:SetColorAndOpacity(_0x0037(_0x0034(_0x003f.text2, 0.9), _0x0034(_0x003f.white, 1), _0x02ae)) end)
-        local _0x02b0 = 1.0 + 0.07 * _0x02ae - 0.09 * _0x02af
-        pcall(function() _0x02ad:SetRenderScale({ X = _0x02b0, Y = _0x02b0 }) end)
+    clickable(closeBtn, 0, function() ui.requestClose = true end, function(h, pr)
+        closeBg:SetBrushColor(mixColor(rgb(C.white, 0.08), accent(0.55), h))
+        pcall(function() closeImg:SetColorAndOpacity(mixColor(rgb(C.text2, 0.9), rgb(C.white, 1), h)) end)
+        local sc = 1.0 + 0.07 * h - 0.09 * pr
+        pcall(function() closeBtn:SetRenderScale({ X = sc, Y = sc }) end)
     end)
 
-    _0x010f(_0x02a6, _0x02a7)
-    _0x00f8(_0x02a3, _0x02a6, 12)
+    vadd(cvb, header)
+    vgap(tree, cvb, 12)
 
-    local _0x02b1 = _0x00d1(_0x02a3, _0x0034(_0x003f.white, 0.08), 0)
-    _0x00ba(_0x02b1)
-    _0x010f(_0x02a6, _0x00ed(_0x02a3, _0x02b1, nil, 1))
-    _0x00f8(_0x02a3, _0x02a6, 14)
+    local sep = panel(tree, rgb(C.white, 0.08), 0)
+    setHitTestInvisible(sep)
+    vadd(cvb, sized(tree, sep, nil, 1))
+    vgap(tree, cvb, 14)
 
-    local _0x02b2 = _0x00ae((__tsG_m("\62\166\13\98\183\15\61\194\35")), _0x02a3)
+    local scroll = new("ScrollBox", tree)
     pcall(function()
-        _0x02b2:SetScrollbarThickness({ X = 3, Y = 3 })
-        _0x02b2:SetScrollBarPadding(_0x0027(4, 4, 2, 4))
-        _0x02b2:SetAnimateWheelScrolling(true)
-        _0x02b2:SetScrollAnimationInterpolationSpeed(15.0)
-        local _0x02b3 = _0x02b2.WidgetBarStyle
-        for _0x02b4, _0x02b5 in ipairs({ (__tsG_m("\57\178\13\96\172\15\79\187\32\112\189\252\120\196\34\120")), (__tsG_m("\51\178\17\88\189\8\95\167\19\120\200\21\84\208\28\122\208")), (__tsG_m("\47\181\252\90\178\8\95\167\19\120\200\21\84\208\28\122\208")) }) do
-            _0x00c8(_0x02b3[_0x02b5], 1.5)
+        scroll:SetScrollbarThickness({ X = 3, Y = 3 })
+        scroll:SetScrollBarPadding(margin(4, 4, 2, 4))
+        scroll:SetAnimateWheelScrolling(true)
+        scroll:SetScrollAnimationInterpolationSpeed(15.0)
+        local sb = scroll.WidgetBarStyle
+        for _, n in ipairs({ "NormalThumbImage", "HoveredThumbImage", "DraggedThumbImage" }) do
+            roundBrush(sb[n], 1.5)
         end
-        _0x02b3.NormalThumbImage.TintColor.SpecifiedColor = _0x0034(_0x003f.white, 0.16)
-        _0x02b3.HoveredThumbImage.TintColor.SpecifiedColor = _0x0034(_0x003f.white, 0.34)
-        _0x02b3.DraggedThumbImage.TintColor.SpecifiedColor = _0x0034(_0x003f.white, 0.58)
-        _0x02b3.VerticalBackgroundImage.DrawAs = 0
-        _0x02b3.HorizontalBackgroundImage.DrawAs = 0
+        sb.NormalThumbImage.TintColor.SpecifiedColor = rgb(C.white, 0.16)
+        sb.HoveredThumbImage.TintColor.SpecifiedColor = rgb(C.white, 0.34)
+        sb.DraggedThumbImage.TintColor.SpecifiedColor = rgb(C.white, 0.58)
+        sb.VerticalBackgroundImage.DrawAs = 0
+        sb.HorizontalBackgroundImage.DrawAs = 0
     end)
-    _0x010f(_0x02a6, _0x02b2, 0, 0, true)
+    vadd(cvb, scroll, 0, 0, true)
 
-    _0x0092.pages = {}
-    for _0x02b6 = 1, #_0x01d5 do
-        local _0x02b7 = _0x00ae((__tsG_m("\65\168\13\103\180\6\92\191\237\114\211")), _0x02a3)
-        local _0x02b8 = _0x00d1(_0x02a3, _0x0034(_0x003f.white, 0), nil, nil, { 8, 8, 12, 18 })
-        _0x02b8:SetContent(_0x02b7)
-        if _0x02b6 == 1 then _0x01dc(_0x02a3, _0x02b7, _0x02b6)
-        elseif _0x02b6 == 2 then _0x020e(_0x02a3, _0x02b7, _0x02b6)
-        elseif _0x02b6 == 3 then _0x0242(_0x02a3, _0x02b7, _0x02b6)
-        elseif _0x02b6 == 4 then _0x0250(_0x02a3, _0x02b7, _0x02b6)
-        elseif _0x02b6 == 5 then _0x0257(_0x02a3, _0x02b7, _0x02b6) end
-        _0x02b2:AddChild(_0x02b8)
-        _0x0092.pages[_0x02b6] = _0x02b8
+    ui.pages = {}
+    for i = 1, #PAGES do
+        local pvb = new("VerticalBox", tree)
+        local padWrap = panel(tree, rgb(C.white, 0), nil, nil, { 8, 8, 12, 18 })
+        padWrap:SetContent(pvb)
+        if i == 1 then buildAimbot(tree, pvb, i)
+        elseif i == 2 then buildEsp(tree, pvb, i)
+        elseif i == 3 then buildVehicle(tree, pvb, i)
+        elseif i == 4 then buildKeybinds(tree, pvb, i)
+        elseif i == 5 then buildAppearance(tree, pvb, i) end
+        scroll:AddChild(padWrap)
+        ui.pages[i] = padWrap
     end
-    _0x0092.scroll = _0x02b2
+    ui.scroll = scroll
 
     -- Тост скрыт через Visibility = 1 (Collapsed) пока неактивен
-    local _0x02b9 = _0x00ae((__tsG_m("\58\185\0\101\183\4\116")), _0x02a3)
-    _0x00b7(_0x02b9, false)
-    local _0x02ba = _0x00d1(_0x02a3, _0x0034(_0x003f.window, 0.90), 11, _0x0034(_0x003f.white, 0.18), { 14, 8, 16, 8 }, 1.0)
-    local _0x02bb = _0x00ae((__tsG_m("\51\178\13\92\197\18\105\199\12\111\157\34\131")), _0x02a3)
-    local _0x02bc = _0x00d1(_0x02a3, _0x0058(1.0), 3.5)
-    _0x009a[#_0x009a + 1] = function()
-        _0x02bc:SetBrushColor(_0x0058(1.0))
+    local toastOv = new("Overlay", tree)
+    setVisible(toastOv, false)
+    local toastBg = panel(tree, rgb(C.window, 0.90), 11, rgb(C.white, 0.18), { 14, 8, 16, 8 }, 1.0)
+    local thb = new("HorizontalBox", tree)
+    local tdot = panel(tree, accent(1.0), 3.5)
+    accentHooks[#accentHooks + 1] = function()
+        tdot:SetBrushColor(accent(1.0))
         pcall(function()
-            local _0x02bd = _0x02ba.Background.OutlineSettings.Color.SpecifiedColor
-            local _0x02be = _0x0058(0.45)
-            _0x02bd.R, _0x02bd.G, _0x02bd.B, _0x02bd.A = _0x02be.R, _0x02be.G, _0x02be.B, 0.45
+            local oc = toastBg.Background.OutlineSettings.Color.SpecifiedColor
+            local a = accent(0.45)
+            oc.R, oc.G, oc.B, oc.A = a.R, a.G, a.B, 0.45
         end)
     end
-    _0x0108(_0x02bb, _0x00ed(_0x02a3, _0x02bc, 7, 7), false, 9)
-    _0x0092.toastText = _0x00be(_0x02a3, (__tsG_m("\95\178\252\102\191\246\92\201\16\103")), 11.5, true, _0x0034(_0x003f.text))
-    _0x0108(_0x02bb, _0x0092.toastText)
-    _0x02ba:SetContent(_0x02bb)
-    _0x0101(_0x02b9, _0x02ba, 0, 0)
-    pcall(function() _0x02b9:SetRenderOpacity(0) end)
-    _0x0092.toast = _0x02b9
-    _0x00a0.toastVis = false
-    _0x0101(_0x02a4, _0x02b9, 3, 3, { 0, 0, 22, 16 })
+    hadd(thb, sized(tree, tdot, 7, 7), false, 9)
+    ui.toastText = label(tree, "toastSaved", 11.5, true, rgb(C.text))
+    hadd(thb, ui.toastText)
+    toastBg:SetContent(thb)
+    overlayAdd(toastOv, toastBg, 0, 0)
+    pcall(function() toastOv:SetRenderOpacity(0) end)
+    ui.toast = toastOv
+    anim.toastVis = false
+    overlayAdd(rootOv, toastOv, 3, 3, { 0, 0, 22, 16 })
 
-    return _0x02a4
+    return rootOv
 end
 
 ------------------------------------------------------------------------
 -- Сборка главного окна
 ------------------------------------------------------------------------
-local function _0x02bf(_0x02c0)
-    local _0x02c1 = _0x0022((__tsG_m("\26\150\254\101\180\19\111\130\0\80\162\225\79\200\33\116\224\47\143\210\42\122\228\55\146\232\79\127\236\92\170\8\95\143\4\85\189\4\109\204")))
-    local _0x02c2, _0x02c3 = 1920, 1080
+local function viewportSize(pc)
+    local wll = cdo("/Script/UMG.Default__WidgetLayoutLibrary")
+    local vw, vh = 1920, 1080
     pcall(function()
-        local _0x02c4 = _0x02c1:GetViewportSize(_0x02c0)
-        local _0x02c5 = _0x02c1:GetViewportScale(_0x02c0)
-        if _0x02c5 and _0x02c5 > 0 then _0x02c2, _0x02c3 = _0x02c4.X / _0x02c5, _0x02c4.Y / _0x02c5 end
+        local size = wll:GetViewportSize(pc)
+        local sc = wll:GetViewportScale(pc)
+        if sc and sc > 0 then vw, vh = size.X / sc, size.Y / sc end
     end)
-    return _0x02c2, _0x02c3
+    return vw, vh
 end
 
-local function _0x02c6()
-    if _0x0092.failed then return false end
-    if _0x000a(_0x0092.widget) and _0x000a(_0x0092.root) then return true end
-    local _0x02c7 = _0x0026()
-    if not _0x02c7 then return false end
+local function buildUI()
+    if ui.failed then return false end
+    if valid(ui.widget) and valid(ui.root) then return true end
+    local pc = playerController()
+    if not pc then return false end
 
-    _0x00a1(_0x02c7)
+    loadAssets(pc)
 
-    _0x0096, _0x0097, _0x0098, _0x0099, _0x009a, _0x0095, _0x009b, _0x009c = {}, {}, {}, {}, {}, {}, {}, {}
-    _0x0094 = setmetatable({}, { __mode = (__tsG_m("\86")) })
+    clickables, sliders, toggles, segments, accentHooks, i18n, swatchThemeLabels, hotkeyWidgets = {}, {}, {}, {}, {}, {}, {}, {}
+    textCache = setmetatable({}, { __mode = "k" })
 
     pcall(function()
-        local _0x02c8 = FindAllOf((__tsG_m("\64\182\0\101\162\12\95\186\16\119")))
-        if type(_0x02c8) == (__tsG_m("\95\164\253\95\176")) then
-            for _0x02c9 = 1, math.min(#_0x02c8, 256) do
-                local _0x02ca = _0x02c8[_0x02c9]
-                if _0x000a(_0x02ca) then
-                    local _0x02cb, _0x02cc = pcall(function() return _0x02ca:GetFullName() end)
-                    if _0x02cb and type(_0x02cc) == (__tsG_m("\94\183\13\92\185\10")) and _0x02cc:find((__tsG_m("\63\182\16\94\180\28\106\192\20\80\192\33\128")), 1, true) then
-                        pcall(function() _0x02ca:SetVisibility(1); _0x02ca:RemoveFromParent() end)
+        local list = FindAllOf("UserWidget")
+        if type(list) == "table" then
+            for i = 1, math.min(#list, 256) do
+                local uw = list[i]
+                if valid(uw) then
+                    local okN, fn = pcall(function() return uw:GetFullName() end)
+                    if okN and type(fn) == "string" and fn:find("TsukiyomiMenu", 1, true) then
+                        pcall(function() uw:SetVisibility(1); uw:RemoveFromParent() end)
                     end
                 end
             end
         end
     end)
 
-    local _0x02cd, _0x02ce = pcall(function()
-        local _0x02cf = nil
-        pcall(function() _0x02cf = StaticConstructObject(_0x00ab((__tsG_m("\64\182\0\101\162\12\95\186\16\119"))), _0x02c7, FName((__tsG_m("\63\182\16\94\180\28\106\192\20\80\192\33\128\186\36\119\210\40\143")))) end)
-        if not _0x000a(_0x02cf) then _0x02cf = _0x00ae((__tsG_m("\64\182\0\101\162\12\95\186\16\119")), _0x02c7) end
-        local _0x02d0 = _0x00ae((__tsG_m("\66\172\255\90\176\23\79\197\16\104")), _0x02cf)
-        _0x02cf.WidgetTree = _0x02d0
-        local _0x02d1 = _0x00ae((__tsG_m("\46\164\9\105\172\22\75\180\25\104\199")), _0x02d0)
-        _0x02d0.RootWidget = _0x02d1
+    local ok, err = pcall(function()
+        local w = nil
+        pcall(function() w = StaticConstructObject(cls("UserWidget"), pc, FName("TsukiyomiMenuWidget")) end)
+        if not valid(w) then w = new("UserWidget", pc) end
+        local tree = new("WidgetTree", w)
+        w.WidgetTree = tree
+        local canvas = new("CanvasPanel", tree)
+        tree.RootWidget = canvas
 
-        local _0x02d2 = _0x00ae((__tsG_m("\58\185\0\101\183\4\116")), _0x02d0)
-        pcall(function() _0x02d2:SetRenderTransformPivot({ X = 0.5, Y = 0.5 }) end)
+        local animWrap = new("Overlay", tree)
+        pcall(function() animWrap:SetRenderTransformPivot({ X = 0.5, Y = 0.5 }) end)
 
-        local _0x02d3, _0x02d4 = _0x00d9(_0x02d0, (__tsG_m("\98\172\9\87\186\26\90\198\19\100\191\34\130")), 64 / 256, 0.92)
-        if _0x02d4 then _0x0101(_0x02d2, _0x02d3, 0, 0, { -32, -32, -32, -32 }) end
+        local winShadow, shIsTex = lensImage(tree, "window_shadow", 64 / 256, 0.92)
+        if shIsTex then overlayAdd(animWrap, winShadow, 0, 0, { -32, -32, -32, -32 }) end
 
-        local _0x02d5 = _0x00ae((__tsG_m("\45\164\254\94\178\21\106\200\25\103\157\31\128\213")), _0x02d0)
-        pcall(function() _0x02d5:SetCornerRadius({ X = 22, Y = 22, Z = 22, W = 22 }) end)
-        pcall(function() _0x02d5:SetApplyAlphaToBlur(true) end)
-        _0x0101(_0x02d2, _0x02d5, 0, 0)
+        local blur = new("BackgroundBlur", tree)
+        pcall(function() blur:SetCornerRadius({ X = 22, Y = 22, Z = 22, W = 22 }) end)
+        pcall(function() blur:SetApplyAlphaToBlur(true) end)
+        overlayAdd(animWrap, blur, 0, 0)
 
-        local _0x02d6 = _0x00d1(_0x02d0, _0x0034(_0x003f.window, 0.44), 22)
-        _0x00bc(_0x02d6)
-        _0x02d5:SetContent(_0x02d6)
+        local glassBase = panel(tree, rgb(C.window, 0.44), 22)
+        setClipBounds(glassBase)
+        blur:SetContent(glassBase)
 
-        local _0x02d7 = _0x00ae((__tsG_m("\58\185\0\101\183\4\116")), _0x02d0)
-        _0x00bc(_0x02d7)
-        _0x02d6:SetContent(_0x02d7)
+        local shellOv = new("Overlay", tree)
+        setClipBounds(shellOv)
+        glassBase:SetContent(shellOv)
 
-        local _0x02d8 = _0x00ae((__tsG_m("\52\176\252\90\176")), _0x02d0)
-        _0x00ba(_0x02d8)
-        _0x02d8:SetColorAndOpacity({ R = 1, G = 1, B = 1, A = 0 })
-        _0x0101(_0x02d7, _0x02d8, 0, 0)
-        _0x0092.themeArtImg = _0x02d8
-        _0x0092.lastArtTex  = nil
+        local artImg = new("Image", tree)
+        setHitTestInvisible(artImg)
+        artImg:SetColorAndOpacity({ R = 1, G = 1, B = 1, A = 0 })
+        overlayAdd(shellOv, artImg, 0, 0)
+        ui.themeArtImg = artImg
+        ui.lastArtTex  = nil
 
-        if _0x000a(_0x0093[(__tsG_m("\94\171\0\88\185\2\106\201\16\117\199\20\132"))]) then
-            local _0x02d9 = _0x00ae((__tsG_m("\52\176\252\90\176")), _0x02d0)
-            _0x00ba(_0x02d9)
-            _0x02d9:SetBrushFromTexture(_0x0093[(__tsG_m("\94\171\0\88\185\2\106\201\16\117\199\20\132"))], false)
-            _0x02d9:SetColorAndOpacity({ R = 1, G = 1, B = 1, A = 0.85 })
-            _0x0101(_0x02d7, _0x02d9, 0, 0, { -40, -40, -40, -40 })
-            _0x0092.sheenImg = _0x02d9
+        if valid(texCache["sheen_overlay"]) then
+            local sheenImg = new("Image", tree)
+            setHitTestInvisible(sheenImg)
+            sheenImg:SetBrushFromTexture(texCache["sheen_overlay"], false)
+            sheenImg:SetColorAndOpacity({ R = 1, G = 1, B = 1, A = 0.85 })
+            overlayAdd(shellOv, sheenImg, 0, 0, { -40, -40, -40, -40 })
+            ui.sheenImg = sheenImg
         end
 
-        local _0x02da = _0x00d1(_0x02d0, _0x0034(_0x003f.white, 0), nil, nil, { _0x007c, _0x007c, _0x007c, _0x007c })
-        local _0x02db = _0x00ae((__tsG_m("\51\178\13\92\197\18\105\199\12\111\157\34\131")), _0x02d0)
-        _0x02da:SetContent(_0x02db)
-        _0x0108(_0x02db, _0x027c(_0x02d0), false, 0, 0)
-        _0x0108(_0x02db, _0x02a2(_0x02d0), true, 0, 0)
-        _0x0101(_0x02d7, _0x02da, 0, 0)
+        local innerPad = panel(tree, rgb(C.white, 0), nil, nil, { WIN_PAD, WIN_PAD, WIN_PAD, WIN_PAD })
+        local body = new("HorizontalBox", tree)
+        innerPad:SetContent(body)
+        hadd(body, buildSidebar(tree), false, 0, 0)
+        hadd(body, buildContent(tree), true, 0, 0)
+        overlayAdd(shellOv, innerPad, 0, 0)
 
-        local _0x02dc, _0x02dd = _0x00d9(_0x02d0, (__tsG_m("\98\172\9\87\186\26\90\191\16\113\206")), 40 / 256, 0.95)
-        _0x0101(_0x02d2, _0x02dc, 0, 0)
+        local winLens, wlIsTex = lensImage(tree, "window_lens", 40 / 256, 0.95)
+        overlayAdd(animWrap, winLens, 0, 0)
 
-        local _0x02de = _0x02d1:AddChildToCanvas(_0x02d2)
-        _0x02de:SetAutoSize(false)
-        _0x02de:SetSize({ X = _0x007a, Y = _0x007b })
+        local slot = canvas:AddChildToCanvas(animWrap)
+        slot:SetAutoSize(false)
+        slot:SetSize({ X = W, Y = H })
 
-        _0x02cf:SetOwningPlayer(_0x02c7)
-        _0x02cf:AddToViewport(950)
+        w:SetOwningPlayer(pc)
+        w:AddToViewport(950)
 
-        _0x0092.widget  = _0x02cf
-        _0x0092.root    = _0x02d2
-        _0x0092.blur    = _0x02d5
-        _0x0092.frame   = _0x02d6
-        _0x0092.winLens = _0x02dd and _0x02dc or nil
-        _0x0092.slot    = _0x02de
+        ui.widget  = w
+        ui.root    = animWrap
+        ui.blur    = blur
+        ui.frame   = glassBase
+        ui.winLens = wlIsTex and winLens or nil
+        ui.slot    = slot
     end)
-    if not _0x02cd then
-        _0x0092.failed = true
-        _0x0008((__tsG_m("\88\168\9\104\107\5\112\188\23\103\123\24\125\213\42\133\165\227")) .. tostring(_0x02ce))
+    if not ok then
+        ui.failed = true
+        log("menu build error: " .. tostring(err))
         return false
     end
 
-    _0x008e = function()
-        for _0x02df, _0x02e0 in ipairs(_0x0097) do
-            local _0x02e1 = _0x02e0.get()
-            _0x02e0.last = _0x02e1
-            local _0x02e2 = (_0x02e0.max > _0x02e0.min) and _0x0012((_0x02e1 - _0x02e0.min) / (_0x02e0.max - _0x02e0.min), 0, 1) or 0
-            pcall(function() _0x02e0.slider:SetValue(_0x02e1) end)
-            _0x00b1(_0x02e0.label, _0x02e0.fmt(_0x02e1))
-            if _0x0053.anim == 0 then
-                _0x02e0.visPct = _0x02e2
-                local _0x02e3 = math.max(6, _0x02e2 * (_0x0088 - _0x008a) + _0x008a * 0.5)
+    syncAllSliders = function()
+        for _, s in ipairs(sliders) do
+            local v = s.get()
+            s.last = v
+            local pct = (s.max > s.min) and clamp((v - s.min) / (s.max - s.min), 0, 1) or 0
+            pcall(function() s.slider:SetValue(v) end)
+            setText(s.label, s.fmt(v))
+            if S.anim == 0 then
+                s.visPct = pct
+                local fw = math.max(6, pct * (SLIDER_W - KNOB_CORE) + KNOB_CORE * 0.5)
                 pcall(function()
-                    _0x02e0.fillBox:SetWidthOverride(_0x02e3)
-                    _0x02e0.knob:SetRenderTranslation({ X = _0x02e2 * (_0x0088 - _0x008a) - 3, Y = 0 })
+                    s.fillBox:SetWidthOverride(fw)
+                    s.knob:SetRenderTranslation({ X = pct * (SLIDER_W - KNOB_CORE) - 3, Y = 0 })
                 end)
             end
         end
     end
 
-    _0x008c = function()
-        local _0x02e4 = _0x0060()
-        local _0x02e5 = _0x0012((_0x0053.opacity / 100) * 0.76, 0.16, 0.84)
-        local _0x02e6 = _0x0012((_0x0053.opacity / 100) * 0.56, 0.14, 0.72)
+    applyAppearance = function()
+        local g = glowMul()
+        local winAlpha = clamp((S.opacity / 100) * 0.76, 0.16, 0.84)
+        local sideAlpha = clamp((S.opacity / 100) * 0.56, 0.14, 0.72)
 
-        local _0x02e7 = _0x0057()
-        local _0x02e8 = _0x0012(_0x0053.ui_round or 18, 8, 28)
+        local tone = curTone()
+        local rnd = clamp(S.ui_round or 18, 8, 28)
         pcall(function()
-            _0x0092.blur:SetBlurStrength(_0x0053.blur * _0x00a0.openT)
-            _0x0092.blur:SetCornerRadius({ X = _0x02e8, Y = _0x02e8, Z = _0x02e8, W = _0x02e8 })
+            ui.blur:SetBlurStrength(S.blur * anim.openT)
+            ui.blur:SetCornerRadius({ X = rnd, Y = rnd, Z = rnd, W = rnd })
         end)
         pcall(function()
-            local _0x02e9 = _0x0092.frame.Background.OutlineSettings.CornerRadii
-            _0x02e9.X, _0x02e9.Y, _0x02e9.Z, _0x02e9.W = _0x02e8, _0x02e8, _0x02e8, _0x02e8
-            _0x0092.frame:SetBrushColor(_0x0034(_0x02e7.win, _0x02e5))
+            local r = ui.frame.Background.OutlineSettings.CornerRadii
+            r.X, r.Y, r.Z, r.W = rnd, rnd, rnd, rnd
+            ui.frame:SetBrushColor(rgb(tone.win, winAlpha))
         end)
         pcall(function()
-            local _0x02ea = math.max(6, _0x02e8 - 6)
-            local _0x02eb = _0x0092.sideBase.Background.OutlineSettings.CornerRadii
-            _0x02eb.X, _0x02eb.Y, _0x02eb.Z, _0x02eb.W = _0x02ea, _0x02ea, _0x02ea, _0x02ea
-            _0x0092.sideBase:SetBrushColor(_0x0034(_0x02e7.side, _0x02e6))
+            local sr = math.max(6, rnd - 6)
+            local r = ui.sideBase.Background.OutlineSettings.CornerRadii
+            r.X, r.Y, r.Z, r.W = sr, sr, sr, sr
+            ui.sideBase:SetBrushColor(rgb(tone.side, sideAlpha))
         end)
 
-        if _0x000a(_0x0092.winLens) then
-            pcall(function() _0x0092.winLens:SetColorAndOpacity({ R = 1, G = 1, B = 1, A = 0.35 + 0.65 * _0x02e4 }) end)
+        if valid(ui.winLens) then
+            pcall(function() ui.winLens:SetColorAndOpacity({ R = 1, G = 1, B = 1, A = 0.35 + 0.65 * g }) end)
         end
-        if _0x000a(_0x0092.sideLens) then
-            pcall(function() _0x0092.sideLens:SetColorAndOpacity({ R = 1, G = 1, B = 1, A = 0.38 + 0.62 * _0x02e4 }) end)
+        if valid(ui.sideLens) then
+            pcall(function() ui.sideLens:SetColorAndOpacity({ R = 1, G = 1, B = 1, A = 0.38 + 0.62 * g }) end)
         end
-        if _0x000a(_0x0092.themeArtImg) then
-            local _0x02ec = _0x01d6[_0x0053.theme_art] or _0x01d6[1]
-            local _0x02ed = _0x02ec and _0x0093[_0x02ec.art] or nil
-            if _0x0053.theme_art_on == 1 and _0x000a(_0x02ed) then
-                if _0x0092.lastArtTex ~= _0x02ec.art then
-                    _0x0092.lastArtTex = _0x02ec.art
-                    pcall(function() _0x0092.themeArtImg:SetBrushFromTexture(_0x02ed, false) end)
+        if valid(ui.themeArtImg) then
+            local p = PRESETS[S.theme_art] or PRESETS[1]
+            local tex = p and texCache[p.art] or nil
+            if S.theme_art_on == 1 and valid(tex) then
+                if ui.lastArtTex ~= p.art then
+                    ui.lastArtTex = p.art
+                    pcall(function() ui.themeArtImg:SetBrushFromTexture(tex, false) end)
                 end
-                _0x00b7(_0x0092.themeArtImg, true)
-                pcall(function() _0x0092.themeArtImg:SetColorAndOpacity({ R = 1, G = 1, B = 1, A = _0x0012((_0x0053.theme_art_a or 80) / 100.0, 0.05, 1.0) }) end)
+                setVisible(ui.themeArtImg, true)
+                pcall(function() ui.themeArtImg:SetColorAndOpacity({ R = 1, G = 1, B = 1, A = clamp((S.theme_art_a or 80) / 100.0, 0.05, 1.0) }) end)
             else
-                _0x00b7(_0x0092.themeArtImg, false)
+                setVisible(ui.themeArtImg, false)
             end
         end
-        if _0x000a(_0x0092.sheenImg) then
-            _0x00b7(_0x0092.sheenImg, _0x0053.sheen == 1)
-            pcall(function() _0x0092.sheenImg:SetColorAndOpacity({ R = 1, G = 1, B = 1, A = 0.35 + 0.65 * _0x02e4 }) end)
+        if valid(ui.sheenImg) then
+            setVisible(ui.sheenImg, S.sheen == 1)
+            pcall(function() ui.sheenImg:SetColorAndOpacity({ R = 1, G = 1, B = 1, A = 0.35 + 0.65 * g }) end)
         end
 
-        for _0x02ee, _0x02ef in ipairs(_0x009b) do pcall(_0x00b1, _0x02ef, _0x0078(_0x0056().key)) end
-        for _0x02f0, _0x02f1 in ipairs(_0x009a) do pcall(_0x02f1) end
-        for _0x02f2, _0x02f3 in ipairs(_0x0096) do _0x02f3.dirty = true end
+        for _, tb in ipairs(swatchThemeLabels) do pcall(setText, tb, tr(curTheme().key)) end
+        for _, f in ipairs(accentHooks) do pcall(f) end
+        for _, c in ipairs(clickables) do c.dirty = true end
     end
 
-    _0x008d = function(_0x02f4, _0x02f5)
-        local _0x02f6, _0x02f7 = _0x02bf(_0x02c7)
-        local _0x02f8
-        if _0x02f4 == (__tsG_m("\87\168\1\103")) then _0x02f8 = 44; _0x0256 = 1
-        elseif _0x02f4 == (__tsG_m("\93\172\2\91\191")) then _0x02f8 = _0x02f6 - _0x007a - 44; _0x0256 = 3
-        else _0x02f8 = (_0x02f6 - _0x007a) / 2; _0x0256 = 2 end
-        local _0x02f9 = math.max(24, (_0x02f7 - _0x007b) / 2)
+    placeWindow = function(where, smooth)
+        local vw, vh = viewportSize(pc)
+        local tx
+        if where == "left" then tx = 44; posIdx = 1
+        elseif where == "right" then tx = vw - W - 44; posIdx = 3
+        else tx = (vw - W) / 2; posIdx = 2 end
+        local ty = math.max(24, (vh - H) / 2)
 
-        if _0x02f5 and _0x0053.anim == 1 and _0x009f then
-            _0x00a0.winTargetX, _0x00a0.winTargetY = _0x02f8, _0x02f9
+        if smooth and S.anim == 1 and menuOpen then
+            anim.winTargetX, anim.winTargetY = tx, ty
         else
-            _0x00a0.winTargetX, _0x00a0.winTargetY = nil, nil
-            _0x0053.x, _0x0053.y = _0x02f8, _0x02f9
-            _0x0092.slot:SetPosition({ X = _0x0053.x, Y = _0x0053.y })
+            anim.winTargetX, anim.winTargetY = nil, nil
+            S.x, S.y = tx, ty
+            ui.slot:SetPosition({ X = S.x, Y = S.y })
         end
-        _0x006d()
+        saveSettings()
     end
 
-    _0x008c()
-    if _0x0053.x < 0 or _0x0053.y < 0 then _0x008d((__tsG_m("\78\168\9\103\176\21")), false) else _0x0092.slot:SetPosition({ X = _0x0053.x, Y = _0x0053.y }) end
-    _0x00a0.pillY = (_0x0053.page - 1) * _0x0082
-    pcall(function() _0x0092.navPill:SetRenderTranslation({ X = 0, Y = _0x00a0.pillY }) end)
-    if not _0x0002.isAlive() then
-        _0x0002.build(_0x02c7, _0x0093)
+    applyAppearance()
+    if S.x < 0 or S.y < 0 then placeWindow("center", false) else ui.slot:SetPosition({ X = S.x, Y = S.y }) end
+    anim.pillY = (S.page - 1) * NAV_STRIDE
+    pcall(function() ui.navPill:SetRenderTranslation({ X = 0, Y = anim.pillY }) end)
+    if not CheatCore.isAlive() then
+        CheatCore.build(pc, texCache)
     end
-    _0x00b7(_0x0092.root, false)
-    _0x00b7(_0x0092.widget, false)
-    _0x0008((__tsG_m("\95\182\16\94\180\28\106\192\20\35\205\24\108\199\52\51\147\3\94\200\24\101\202\31\138\197\39\116\206\55\132\188")))
+    setVisible(ui.root, false)
+    setVisible(ui.widget, false)
+    log("tsukiyomi ready (@CUMBOL_BLACTI)")
     return true
 end
 
 ------------------------------------------------------------------------
 -- Анимации меню
 ------------------------------------------------------------------------
-local _0x02fa, _0x02fb
+local lastLang, lastPage
 
-local function _0x02fc()
-    if _0x02fa ~= _0x0053.lang then
-        _0x02fa = _0x0053.lang
-        for _0x02fd, _0x02fe in ipairs(_0x0095) do pcall(_0x00b1, _0x02fe[1], _0x0078(_0x02fe[2])) end
-        for _0x02ff, _0x0300 in ipairs(_0x009b) do pcall(_0x00b1, _0x0300, _0x0078(_0x0056().key)) end
-        _0x0180()
-        _0x02fb = nil
+local function refreshStatic()
+    if lastLang ~= S.lang then
+        lastLang = S.lang
+        for _, e in ipairs(i18n) do pcall(setText, e[1], tr(e[2])) end
+        for _, tb in ipairs(swatchThemeLabels) do pcall(setText, tb, tr(curTheme().key)) end
+        refreshAllHotkeyLabels()
+        lastPage = nil
     end
-    if _0x02fb ~= _0x0053.page then
-        _0x02fb = _0x0053.page
-        for _0x0301, _0x0302 in ipairs(_0x0092.pages) do _0x00b7(_0x0302, _0x0301 == _0x0053.page) end
-        pcall(function() _0x0092.scroll:ScrollToStart() end)
-        local _0x0303 = _0x01d5[_0x0053.page]
-        _0x00b1(_0x0092.title, _0x0078(_0x0303.key))
-        _0x00b1(_0x0092.subtitle, _0x0078(_0x0303.key .. (__tsG_m("\94"))))
-        for _0x0304, _0x0305 in ipairs(_0x0096) do _0x0305.dirty = true end
-        for _0x0306, _0x0307 in ipairs(_0x0098) do _0x0307.dirty = true end
-        _0x00a0.pageT = (_0x0053.anim == 1) and 0 or 1
-        if _0x00a0.pageT >= 1 and _0x000a(_0x0092.pages[_0x0053.page]) then
+    if lastPage ~= S.page then
+        lastPage = S.page
+        for i, p in ipairs(ui.pages) do setVisible(p, i == S.page) end
+        pcall(function() ui.scroll:ScrollToStart() end)
+        local p = PAGES[S.page]
+        setText(ui.title, tr(p.key))
+        setText(ui.subtitle, tr(p.key .. "s"))
+        for _, c in ipairs(clickables) do c.dirty = true end
+        for _, tg in ipairs(toggles) do tg.dirty = true end
+        anim.pageT = (S.anim == 1) and 0 or 1
+        if anim.pageT >= 1 and valid(ui.pages[S.page]) then
             pcall(function()
-                _0x0092.pages[_0x0053.page]:SetRenderOpacity(1)
-                _0x0092.pages[_0x0053.page]:SetRenderTranslation({ X = 0, Y = 0 })
-                _0x0092.headerText:SetRenderOpacity(1)
-                _0x0092.headerText:SetRenderTranslation({ X = 0, Y = 0 })
+                ui.pages[S.page]:SetRenderOpacity(1)
+                ui.pages[S.page]:SetRenderTranslation({ X = 0, Y = 0 })
+                ui.headerText:SetRenderOpacity(1)
+                ui.headerText:SetRenderTranslation({ X = 0, Y = 0 })
             end)
         end
     end
 end
 
-local function _0x0308(_0x0309) return _0x0309 == 0 or _0x0309 == _0x0053.page end
+local function onPage(page) return page == 0 or page == S.page end
 
-local function _0x030a(_0x030b)
-    local _0x030c = _0x001a((_0x0053.anim == 1) and 18 or 120, _0x030b)
-    local _0x030d = _0x001a((_0x0053.anim == 1) and 16 or 120, _0x030b)
+local function updateButtons(dt)
+    local ah = expAlpha((S.anim == 1) and 18 or 120, dt)
+    local aa = expAlpha((S.anim == 1) and 16 or 120, dt)
 
-    for _0x030e, _0x030f in ipairs(_0x0096) do
-        if _0x0308(_0x030f.page) then
-            local _0x0310, _0x0311 = false, false
+    for _, c in ipairs(clickables) do
+        if onPage(c.page) then
+            local hover, pressed = false, false
             pcall(function()
-                _0x0310 = _0x030f.btn:IsHovered()
-                _0x0311 = _0x030f.btn:IsPressed()
+                hover = c.btn:IsHovered()
+                pressed = c.btn:IsPressed()
             end)
-            local _0x0312 = _0x0310 and 1 or 0
-            local _0x0313 = _0x0311 and 1 or 0
-            local _0x0314 = (_0x030f.isActiveFn and _0x030f.isActiveFn()) and 1 or 0
+            local tH = hover and 1 or 0
+            local tP = pressed and 1 or 0
+            local tA = (c.isActiveFn and c.isActiveFn()) and 1 or 0
 
-            if _0x030f.dirty or math.abs(_0x030f.hoverT - _0x0312) > 0.004 or math.abs(_0x030f.pressT - _0x0313) > 0.004 or math.abs(_0x030f.activeT - _0x0314) > 0.004 then
-                if _0x0053.anim == 1 then
-                    _0x030f.hoverT  = _0x0016(_0x030f.hoverT, _0x0312, _0x030c)
-                    _0x030f.pressT  = _0x0016(_0x030f.pressT, _0x0313, math.min(1, _0x030c * 1.5))
-                    _0x030f.activeT = _0x0016(_0x030f.activeT, _0x0314, _0x030d)
-                    if math.abs(_0x030f.hoverT - _0x0312) < 0.004 then _0x030f.hoverT = _0x0312 end
-                    if math.abs(_0x030f.pressT - _0x0313) < 0.004 then _0x030f.pressT = _0x0313 end
-                    if math.abs(_0x030f.activeT - _0x0314) < 0.004 then _0x030f.activeT = _0x0314 end
+            if c.dirty or math.abs(c.hoverT - tH) > 0.004 or math.abs(c.pressT - tP) > 0.004 or math.abs(c.activeT - tA) > 0.004 then
+                if S.anim == 1 then
+                    c.hoverT  = lerp(c.hoverT, tH, ah)
+                    c.pressT  = lerp(c.pressT, tP, math.min(1, ah * 1.5))
+                    c.activeT = lerp(c.activeT, tA, aa)
+                    if math.abs(c.hoverT - tH) < 0.004 then c.hoverT = tH end
+                    if math.abs(c.pressT - tP) < 0.004 then c.pressT = tP end
+                    if math.abs(c.activeT - tA) < 0.004 then c.activeT = tA end
                 else
-                    _0x030f.hoverT, _0x030f.pressT, _0x030f.activeT = _0x0312, _0x0313, _0x0314
+                    c.hoverT, c.pressT, c.activeT = tH, tP, tA
                 end
-                _0x030f.dirty = false
-                pcall(_0x030f.applyAnim, _0x030f.hoverT, _0x030f.pressT, _0x030f.activeT)
+                c.dirty = false
+                pcall(c.applyAnim, c.hoverT, c.pressT, c.activeT)
             end
         end
     end
 end
 
-local function _0x0315(_0x0316)
-    local _0x0317 = _0x001a((_0x0053.anim == 1) and 18 or 120, _0x0316)
-    for _0x0318, _0x0319 in ipairs(_0x0098) do
-        if _0x0308(_0x0319.page) then
-            local _0x031a = _0x0319.getOn() and 1 or 0
-            if _0x0319.dirty or math.abs(_0x0319.t - _0x031a) > 0.003 then
-                _0x0319.t = (_0x0053.anim == 1) and _0x0016(_0x0319.t, _0x031a, _0x0317) or _0x031a
-                if math.abs(_0x0319.t - _0x031a) < 0.003 then _0x0319.t = _0x031a end
-                _0x0319.dirty = false
-                local _0x031b = (_0x0053.accent == 2 and _0x0053.ui_rgb == 0) and _0x0034((__tsG_m("\33\115\220\40\145\228")), 0.88) or _0x0058(0.88)
-                _0x0319.track:SetBrushColor(_0x0037(_0x0034(_0x003f.recess, 0.45), _0x031b, _0x0319.t))
-                pcall(function() _0x0319.knob:SetRenderTranslation({ X = _0x0319.t * 22, Y = 0 }) end)
+local function updateTogglesAndSegments(dt)
+    local ak = expAlpha((S.anim == 1) and 18 or 120, dt)
+    for _, tg in ipairs(toggles) do
+        if onPage(tg.page) then
+            local target = tg.getOn() and 1 or 0
+            if tg.dirty or math.abs(tg.t - target) > 0.003 then
+                tg.t = (S.anim == 1) and lerp(tg.t, target, ak) or target
+                if math.abs(tg.t - target) < 0.003 then tg.t = target end
+                tg.dirty = false
+                local onCol = (S.accent == 2 and S.ui_rgb == 0) and rgb("60A5FA", 0.88) or accent(0.88)
+                tg.track:SetBrushColor(mixColor(rgb(C.recess, 0.45), onCol, tg.t))
+                pcall(function() tg.knob:SetRenderTranslation({ X = tg.t * 22, Y = 0 }) end)
             end
         end
     end
 
-    for _0x031c, _0x031d in ipairs(_0x0099) do
-        if _0x0308(_0x031d.page) then
-            local _0x031e = (_0x0012(_0x031d.getIdx(), 1, _0x031d.count or 8) - 1) * _0x031d.segW
-            if math.abs(_0x031e - _0x031d.x) > 0.08 or math.abs(_0x031d.vel) > 0.5 then
-                if _0x0053.anim == 1 then
-                    local _0x031f = (_0x031e - _0x031d.x) * 340
-                    _0x031d.vel = (_0x031d.vel + _0x031f * _0x0316) * math.exp(-26 * _0x0316)
-                    _0x031d.x = _0x031d.x + _0x031d.vel * _0x0316
-                    if math.abs(_0x031e - _0x031d.x) < 0.1 and math.abs(_0x031d.vel) < 0.8 then
-                        _0x031d.x, _0x031d.vel = _0x031e, 0
+    for _, sg in ipairs(segments) do
+        if onPage(sg.page) then
+            local tx = (clamp(sg.getIdx(), 1, sg.count or 8) - 1) * sg.segW
+            if math.abs(tx - sg.x) > 0.08 or math.abs(sg.vel) > 0.5 then
+                if S.anim == 1 then
+                    local force = (tx - sg.x) * 340
+                    sg.vel = (sg.vel + force * dt) * math.exp(-26 * dt)
+                    sg.x = sg.x + sg.vel * dt
+                    if math.abs(tx - sg.x) < 0.1 and math.abs(sg.vel) < 0.8 then
+                        sg.x, sg.vel = tx, 0
                     end
                 else
-                    _0x031d.x, _0x031d.vel = _0x031e, 0
+                    sg.x, sg.vel = tx, 0
                 end
-                pcall(function() _0x031d.pill:SetRenderTranslation({ X = _0x031d.x, Y = 0 }) end)
+                pcall(function() sg.pill:SetRenderTranslation({ X = sg.x, Y = 0 }) end)
             end
         end
     end
 end
 
-local function _0x0320(_0x0321)
-    local _0x0322 = _0x001a((_0x0053.anim == 1) and 22 or 120, _0x0321)
-    for _0x0323, _0x0324 in ipairs(_0x0097) do
-        if _0x0324.page == _0x0053.page then
-            local _0x0325, _0x0326 = nil, false
-            pcall(function() _0x0325 = _0x0324.slider:GetValue(); _0x0326 = _0x0324.slider:IsHovered() end)
-            if _0x0325 and math.abs(_0x0325 - _0x0324.last) > 1e-4 then
-                if _0x0326 then
-                    _0x0324.last = _0x0325
-                    _0x0324.set(_0x0325)
-                    _0x00b1(_0x0324.label, _0x0324.fmt(_0x0325))
+local function updateSliders(dt)
+    local a = expAlpha((S.anim == 1) and 22 or 120, dt)
+    for _, s in ipairs(sliders) do
+        if s.page == S.page then
+            local v, hover = nil, false
+            pcall(function() v = s.slider:GetValue(); hover = s.slider:IsHovered() end)
+            if v and math.abs(v - s.last) > 1e-4 then
+                if hover then
+                    s.last = v
+                    s.set(v)
+                    setText(s.label, s.fmt(v))
                 else
-                    pcall(function() _0x0324.slider:SetValue(_0x0324.last) end)
+                    pcall(function() s.slider:SetValue(s.last) end)
                 end
             end
 
-            local _0x0327 = (_0x0324.max > _0x0324.min) and _0x0012((_0x0324.last - _0x0324.min) / (_0x0324.max - _0x0324.min), 0, 1) or 0
-            local _0x0328 = _0x0326 and 1 or 0
-            if math.abs(_0x0324.visPct - _0x0327) > 0.0005 or math.abs(_0x0324.hoverT - _0x0328) > 0.005 then
-                _0x0324.visPct = _0x0016(_0x0324.visPct, _0x0327, _0x0322)
-                _0x0324.hoverT = _0x0016(_0x0324.hoverT, _0x0328, _0x0322)
-                if math.abs(_0x0324.visPct - _0x0327) < 0.0005 then _0x0324.visPct = _0x0327 end
-                if math.abs(_0x0324.hoverT - _0x0328) < 0.005 then _0x0324.hoverT = _0x0328 end
-                local _0x0329 = math.max(6, _0x0324.visPct * (_0x0088 - _0x008a) + _0x008a * 0.5)
-                local _0x032a = 1.0 + 0.12 * _0x0324.hoverT
+            local targetPct = (s.max > s.min) and clamp((s.last - s.min) / (s.max - s.min), 0, 1) or 0
+            local tH = hover and 1 or 0
+            if math.abs(s.visPct - targetPct) > 0.0005 or math.abs(s.hoverT - tH) > 0.005 then
+                s.visPct = lerp(s.visPct, targetPct, a)
+                s.hoverT = lerp(s.hoverT, tH, a)
+                if math.abs(s.visPct - targetPct) < 0.0005 then s.visPct = targetPct end
+                if math.abs(s.hoverT - tH) < 0.005 then s.hoverT = tH end
+                local fw = math.max(6, s.visPct * (SLIDER_W - KNOB_CORE) + KNOB_CORE * 0.5)
+                local sc = 1.0 + 0.12 * s.hoverT
                 pcall(function()
-                    _0x0324.fillBox:SetWidthOverride(_0x0329)
-                    _0x0324.knob:SetRenderTranslation({ X = _0x0324.visPct * (_0x0088 - _0x008a) - 3, Y = 0 })
-                    _0x0324.knob:SetRenderScale({ X = _0x032a, Y = _0x032a })
+                    s.fillBox:SetWidthOverride(fw)
+                    s.knob:SetRenderTranslation({ X = s.visPct * (SLIDER_W - KNOB_CORE) - 3, Y = 0 })
+                    s.knob:SetRenderScale({ X = sc, Y = sc })
                 end)
             end
         end
     end
 end
 
-local _0x032b
-local function _0x032c(_0x032d, _0x032e)
-    local _0x032f = false
-    pcall(function() _0x032f = _0x0092.drag:IsPressed() end)
+local drag
+local function updateDrag(pc, dt)
+    local pressed = false
+    pcall(function() pressed = ui.drag:IsPressed() end)
 
-    local _0x0330 = _0x0022((__tsG_m("\26\150\254\101\180\19\111\130\0\80\162\225\79\200\33\116\224\47\143\210\42\122\228\55\146\232\79\127\236\92\170\8\95\143\4\85\189\4\109\204")))
-    if _0x0330 then
-        local _0x0331 = nil
-        pcall(function() _0x0331 = _0x0330:GetMousePositionOnViewport(_0x032d) end)
-        if _0x0331 then
-            local _0x0332 = _0x0012((_0x0331.X - _0x0053.x) / _0x007a, 0, 1) - 0.5
-            local _0x0333 = _0x0012((_0x0331.Y - _0x0053.y) / _0x007b, 0, 1) - 0.5
-            _0x00a0.sheenX = _0x0016(_0x00a0.sheenX, -_0x0332 * 24, _0x001a(6, _0x032e))
-            _0x00a0.sheenY = _0x0016(_0x00a0.sheenY, -_0x0333 * 18, _0x001a(6, _0x032e))
+    local wll = cdo("/Script/UMG.Default__WidgetLayoutLibrary")
+    if wll then
+        local m = nil
+        pcall(function() m = wll:GetMousePositionOnViewport(pc) end)
+        if m then
+            local nx = clamp((m.X - S.x) / W, 0, 1) - 0.5
+            local ny = clamp((m.Y - S.y) / H, 0, 1) - 0.5
+            anim.sheenX = lerp(anim.sheenX, -nx * 24, expAlpha(6, dt))
+            anim.sheenY = lerp(anim.sheenY, -ny * 18, expAlpha(6, dt))
 
-            if _0x032f then
-                _0x00a0.winTargetX, _0x00a0.winTargetY = nil, nil
-                if not _0x032b then
-                    _0x032b = { mx = _0x0331.X, my = _0x0331.Y, x = _0x0053.x, y = _0x0053.y }
+            if pressed then
+                anim.winTargetX, anim.winTargetY = nil, nil
+                if not drag then
+                    drag = { mx = m.X, my = m.Y, x = S.x, y = S.y }
                 else
-                    local _0x0334 = _0x032b.x + (_0x0331.X - _0x032b.mx)
-                    local _0x0335 = _0x032b.y + (_0x0331.Y - _0x032b.my)
-                    if _0x0334 ~= _0x0053.x or _0x0335 ~= _0x0053.y then
-                        _0x0053.x, _0x0053.y = _0x0334, _0x0335
-                        _0x0092.slot:SetPosition({ X = _0x0334, Y = _0x0335 })
+                    local x = drag.x + (m.X - drag.mx)
+                    local y = drag.y + (m.Y - drag.my)
+                    if x ~= S.x or y ~= S.y then
+                        S.x, S.y = x, y
+                        ui.slot:SetPosition({ X = x, Y = y })
                     end
                 end
-            elseif _0x032b then
-                _0x032b = nil
-                _0x006d()
+            elseif drag then
+                drag = nil
+                saveSettings()
             end
         end
-    elseif _0x032b and not _0x032f then
-        _0x032b = nil
-        _0x006d()
+    elseif drag and not pressed then
+        drag = nil
+        saveSettings()
     end
 
-    if _0x00a0.winTargetX and _0x00a0.winTargetY and not _0x032b then
-        local _0x0336 = _0x001a(14, _0x032e)
-        _0x0053.x = _0x0016(_0x0053.x, _0x00a0.winTargetX, _0x0336)
-        _0x0053.y = _0x0016(_0x0053.y, _0x00a0.winTargetY, _0x0336)
-        if math.abs(_0x0053.x - _0x00a0.winTargetX) < 0.4 and math.abs(_0x0053.y - _0x00a0.winTargetY) < 0.4 then
-            _0x0053.x, _0x0053.y = _0x00a0.winTargetX, _0x00a0.winTargetY
-            _0x00a0.winTargetX, _0x00a0.winTargetY = nil, nil
+    if anim.winTargetX and anim.winTargetY and not drag then
+        local k = expAlpha(14, dt)
+        S.x = lerp(S.x, anim.winTargetX, k)
+        S.y = lerp(S.y, anim.winTargetY, k)
+        if math.abs(S.x - anim.winTargetX) < 0.4 and math.abs(S.y - anim.winTargetY) < 0.4 then
+            S.x, S.y = anim.winTargetX, anim.winTargetY
+            anim.winTargetX, anim.winTargetY = nil, nil
         end
-        _0x0092.slot:SetPosition({ X = _0x0053.x, Y = _0x0053.y })
+        ui.slot:SetPosition({ X = S.x, Y = S.y })
     end
 
-    local _0x0337 = _0x032b and 1 or 0
-    _0x00a0.dragLift = _0x0016(_0x00a0.dragLift, _0x0337, _0x001a(14, _0x032e))
+    local targetLift = drag and 1 or 0
+    anim.dragLift = lerp(anim.dragLift, targetLift, expAlpha(14, dt))
 end
 
-local function _0x0338(_0x0339)
-    _0x00a0.phase = _0x00a0.phase + _0x0339
+local function updateWindowMotion(dt)
+    anim.phase = anim.phase + dt
 
-    local _0x033a = _0x00a0.closing and 0 or 1
-    local _0x033b = _0x00a0.closing and 18 or 15
-    if _0x0053.anim == 0 then
-        _0x00a0.openT = _0x033a
+    local targetOpen = anim.closing and 0 or 1
+    local openSpeed = anim.closing and 18 or 15
+    if S.anim == 0 then
+        anim.openT = targetOpen
     else
-        _0x00a0.openT = _0x0016(_0x00a0.openT, _0x033a, _0x001a(_0x033b, _0x0339))
-        if math.abs(_0x00a0.openT - _0x033a) < 0.004 then _0x00a0.openT = _0x033a end
+        anim.openT = lerp(anim.openT, targetOpen, expAlpha(openSpeed, dt))
+        if math.abs(anim.openT - targetOpen) < 0.004 then anim.openT = targetOpen end
     end
 
-    local _0x033c = _0x001d(_0x00a0.openT)
-    local _0x033d = (_0x0053.scale / 100) * (0.94 + 0.06 * _0x033c + 0.008 * _0x00a0.dragLift)
-    local _0x033e = (1 - _0x033c) * 14
+    local e = easeOutCubic(anim.openT)
+    local sc = (S.scale / 100) * (0.94 + 0.06 * e + 0.008 * anim.dragLift)
+    local ty = (1 - e) * 14
     pcall(function()
-        _0x0092.root:SetRenderOpacity(_0x033c)
-        _0x0092.root:SetRenderScale({ X = _0x033d, Y = _0x033d })
-        _0x0092.root:SetRenderTranslation({ X = 0, Y = _0x033e })
-        _0x0092.blur:SetBlurStrength(_0x0053.blur * _0x033c)
+        ui.root:SetRenderOpacity(e)
+        ui.root:SetRenderScale({ X = sc, Y = sc })
+        ui.root:SetRenderTranslation({ X = 0, Y = ty })
+        ui.blur:SetBlurStrength(S.blur * e)
     end)
 
-    local _0x033f = (_0x0053.page - 1) * _0x0082
-    if _0x0053.anim == 1 then
-        local _0x0340 = (_0x033f - _0x00a0.pillY) * 340
-        _0x00a0.pillVel = (_0x00a0.pillVel + _0x0340 * _0x0339) * math.exp(-26 * _0x0339)
-        _0x00a0.pillY = _0x00a0.pillY + _0x00a0.pillVel * _0x0339
-        if math.abs(_0x033f - _0x00a0.pillY) < 0.1 and math.abs(_0x00a0.pillVel) < 0.8 then
-            _0x00a0.pillY, _0x00a0.pillVel = _0x033f, 0
+    local targetPillY = (S.page - 1) * NAV_STRIDE
+    if S.anim == 1 then
+        local force = (targetPillY - anim.pillY) * 340
+        anim.pillVel = (anim.pillVel + force * dt) * math.exp(-26 * dt)
+        anim.pillY = anim.pillY + anim.pillVel * dt
+        if math.abs(targetPillY - anim.pillY) < 0.1 and math.abs(anim.pillVel) < 0.8 then
+            anim.pillY, anim.pillVel = targetPillY, 0
         end
     else
-        _0x00a0.pillY, _0x00a0.pillVel = _0x033f, 0
+        anim.pillY, anim.pillVel = targetPillY, 0
     end
-    pcall(function() _0x0092.navPill:SetRenderTranslation({ X = 0, Y = _0x00a0.pillY }) end)
+    pcall(function() ui.navPill:SetRenderTranslation({ X = 0, Y = anim.pillY }) end)
 
-    if _0x00a0.pageT < 1 then
-        _0x00a0.pageT = _0x0012(_0x00a0.pageT + _0x0339 * 6.5, 0, 1)
-        local _0x0341 = _0x001d(_0x00a0.pageT)
-        local _0x0342 = _0x0092.pages[_0x0053.page]
-        if _0x000a(_0x0342) then
+    if anim.pageT < 1 then
+        anim.pageT = clamp(anim.pageT + dt * 6.5, 0, 1)
+        local pe = easeOutCubic(anim.pageT)
+        local activePage = ui.pages[S.page]
+        if valid(activePage) then
             pcall(function()
-                _0x0342:SetRenderOpacity(_0x0341)
-                _0x0342:SetRenderTranslation({ X = 0, Y = (1 - _0x0341) * 10 })
+                activePage:SetRenderOpacity(pe)
+                activePage:SetRenderTranslation({ X = 0, Y = (1 - pe) * 10 })
             end)
         end
         pcall(function()
-            _0x0092.headerText:SetRenderOpacity(0.45 + 0.55 * _0x0341)
-            _0x0092.headerText:SetRenderTranslation({ X = 0, Y = (1 - _0x0341) * 5 })
+            ui.headerText:SetRenderOpacity(0.45 + 0.55 * pe)
+            ui.headerText:SetRenderTranslation({ X = 0, Y = (1 - pe) * 5 })
         end)
     end
 
-    if _0x0053.sheen == 1 and _0x000a(_0x0092.sheenImg) then
-        pcall(function() _0x0092.sheenImg:SetRenderTranslation({ X = _0x00a0.sheenX, Y = _0x00a0.sheenY }) end)
+    if S.sheen == 1 and valid(ui.sheenImg) then
+        pcall(function() ui.sheenImg:SetRenderTranslation({ X = anim.sheenX, Y = anim.sheenY }) end)
     end
 
-    local _0x0343 = 0.65 + 0.35 * math.sin(_0x00a0.phase * 2.0)
-    pcall(function() _0x0092.statusDot:SetRenderOpacity(_0x0343) end)
+    local pulse = 0.65 + 0.35 * math.sin(anim.phase * 2.0)
+    pcall(function() ui.statusDot:SetRenderOpacity(pulse) end)
 
-    if _0x00a0.toastTimer > 0 then
-        _0x00a0.toastTimer = math.max(0, _0x00a0.toastTimer - _0x0339)
-        _0x00a0.toastT = _0x0012(_0x00a0.toastT + _0x0339 * 9, 0, 1)
-    elseif _0x00a0.toastT > 0 then
-        _0x00a0.toastT = _0x0012(_0x00a0.toastT - _0x0339 * 6, 0, 1)
+    if anim.toastTimer > 0 then
+        anim.toastTimer = math.max(0, anim.toastTimer - dt)
+        anim.toastT = clamp(anim.toastT + dt * 9, 0, 1)
+    elseif anim.toastT > 0 then
+        anim.toastT = clamp(anim.toastT - dt * 6, 0, 1)
     end
-    if _0x000a(_0x0092.toast) then
-        if _0x00a0.toastT > 0.01 then
-            if not _0x00a0.toastVis then
-                _0x00a0.toastVis = true
-                _0x00ba(_0x0092.toast)
+    if valid(ui.toast) then
+        if anim.toastT > 0.01 then
+            if not anim.toastVis then
+                anim.toastVis = true
+                setHitTestInvisible(ui.toast)
             end
-            local _0x0344 = _0x001d(_0x00a0.toastT)
+            local te = easeOutCubic(anim.toastT)
             pcall(function()
-                _0x0092.toast:SetRenderOpacity(_0x0344)
-                _0x0092.toast:SetRenderTranslation({ X = 0, Y = (1 - _0x0344) * 10 })
+                ui.toast:SetRenderOpacity(te)
+                ui.toast:SetRenderTranslation({ X = 0, Y = (1 - te) * 10 })
             end)
-        elseif _0x00a0.toastVis then
-            _0x00a0.toastVis = false
-            _0x00b7(_0x0092.toast, false)
+        elseif anim.toastVis then
+            anim.toastVis = false
+            setVisible(ui.toast, false)
         end
     end
 end
@@ -2687,235 +2685,235 @@ end
 ------------------------------------------------------------------------
 -- Покадровый цикл: 1:1 проекция ESP на каждом кадре
 ------------------------------------------------------------------------
-local _0x0345 = nil
-local _0x0346
-local _0x0347 = 0
+local frameLoop = nil
+local setMenu
+local statTickCounter = 0
 
-local _0x0348 = 0.0
-local _0x0349 = 0.0
-local _0x034a = 0.0
-local _0x034b  = 0.0
-local _0x034c      = 120.0
-local _0x034d = 0.0
+local lastTickExec = 0.0
+local lastMenuExec = 0.0
+local lastIdleExec = 0.0
+local lastFpsRead  = 0.0
+local liveFps      = 120.0
+local lastWatchdog = 0.0
 
-local function _0x034e()
-    if _0x0007 then
-        return (_0x0053.aim_on_panic == 1) and (_0x0053.aim_on == 1 or _0x0053.wep_norecoil == 1 or _0x0053.wep_nospread == 1)
+local function anyHudActive()
+    if hideAll then
+        return (S.aim_on_panic == 1) and (S.aim_on == 1 or S.wep_norecoil == 1 or S.wep_nospread == 1)
     end
-    return _0x0053.esp_on == 1 or _0x0053.aim_on == 1 or _0x0053.fov_draw == 1
-        or _0x0053.watermark == 1 or _0x0053.wep_norecoil == 1 or _0x0053.wep_nospread == 1
+    return S.esp_on == 1 or S.aim_on == 1 or S.fov_draw == 1
+        or S.watermark == 1 or S.wep_norecoil == 1 or S.wep_nospread == 1
 end
 
-local function _0x034f(_0x0350, _0x0351)
-    if (_0x0351 - _0x034b) < 0.45 then return end
-    _0x034b = _0x0351
-    local _0x0352 = _0x0022((__tsG_m("\26\150\254\101\180\19\111\130\240\113\194\28\121\200\233\87\208\41\124\232\55\151\218\50\114\228\72\152\251\79\156\12\62\183\252\103\180\6\110")))
-    if not _0x000a(_0x0352) then return end
-    local _0x0353, _0x0354 = pcall(function() return _0x0352:GetWorldDeltaSeconds(_0x0350) end)
-    if _0x0353 and type(_0x0354) == (__tsG_m("\89\184\8\85\176\21")) and _0x0354 > 0.0002 and _0x0354 < 0.5 then
-        _0x034c = _0x034c + ((1.0 / _0x0354) - _0x034c) * 0.25
+local function sampleRealFps(pc, now)
+    if (now - lastFpsRead) < 0.45 then return end
+    lastFpsRead = now
+    local gs = cdo("/Script/Engine.Default__GameplayStatics")
+    if not valid(gs) then return end
+    local ok, wdt = pcall(function() return gs:GetWorldDeltaSeconds(pc) end)
+    if ok and type(wdt) == "number" and wdt > 0.0002 and wdt < 0.5 then
+        liveFps = liveFps + ((1.0 / wdt) - liveFps) * 0.25
     end
 end
 
-_0x0090 = function(_0x0355)
-    local _0x0356 = _0x0026()
-    if not _0x0356 then return end
-    local _0x0357 = _0x0022((__tsG_m("\26\150\254\101\180\19\111\130\0\80\162\225\79\200\33\116\224\47\143\210\42\122\228\55\146\232\79\117\247\88\160\3\93\172\9\103\151\12\93\197\12\117\212")))
-    pcall(function() _0x0356.bShowMouseCursor = true end)
-    if _0x0357 then
-        if _0x0355 then
-            pcall(function() _0x0357:SetInputMode_GameAndUIEx(_0x0356, nil, 0, false) end)
-            pcall(function() _0x0357:SetFocusToGameViewport() end)
+setInputModeForMenu = function(allowGameKeys)
+    local pc = playerController()
+    if not pc then return end
+    local wbl = cdo("/Script/UMG.Default__WidgetBlueprintLibrary")
+    pcall(function() pc.bShowMouseCursor = true end)
+    if wbl then
+        if allowGameKeys then
+            pcall(function() wbl:SetInputMode_GameAndUIEx(pc, nil, 0, false) end)
+            pcall(function() wbl:SetFocusToGameViewport() end)
         else
-            pcall(function() _0x0357:SetInputMode_UIOnlyEx(_0x0356, nil, 0, false) end)
+            pcall(function() wbl:SetInputMode_UIOnlyEx(pc, nil, 0, false) end)
         end
     end
 end
 
-local function _0x0358(_0x0359)
-    local _0x035a = _0x0020() or 0.0
-    if not _0x009d or _0x035a < _0x009e then return false end
+local function applyCapturedKey(keyId)
+    local now = clockNow() or 0.0
+    if not rebindField or now < rebindCooldown then return false end
 
-    if _0x0359 == (__tsG_m("\48\150\222\52\155\232")) then
-        _0x009d = nil
-        _0x009e = _0x035a + 0.25
-        _0x0090(false)
-        _0x0180()
+    if keyId == "ESCAPE" then
+        rebindField = nil
+        rebindCooldown = now + 0.25
+        setInputModeForMenu(false)
+        refreshAllHotkeyLabels()
         return true
     end
 
-    if _0x0359 == (__tsG_m("\45\132\222\62\158\243\60\150\240")) then
-        if _0x009d == (__tsG_m("\86\168\20\82\184\8\105\200")) then
-            _0x0053.key_menu = (__tsG_m("\51\146\232\56"))
-            _0x0091((__tsG_m("\51\146\232\56")))
-        elseif _0x009d == (__tsG_m("\86\168\20\82\172\12\104\178\19\114\199\23")) then
-            _0x0053.key_aim_hold = (__tsG_m("\61\144\221"))
-            _0x0054()
+    if keyId == "BACKSPACE" then
+        if rebindField == "key_menu" then
+            S.key_menu = "HOME"
+            ensureKeyRegistered("HOME")
+        elseif rebindField == "key_aim_hold" then
+            S.key_aim_hold = "RMB"
+            syncAimUeKey()
         else
-            _0x0053[_0x009d] = (__tsG_m("\57\146\233\56"))
+            S[rebindField] = "NONE"
         end
-        _0x009d = nil
-        _0x009e = _0x035a + 0.28
-        _0x0090(false)
-        _0x0180()
-        _0x006d()
-        _0x0126((__tsG_m("\95\178\252\102\191\238\96\204\237\114\208\33\111")))
+        rebindField = nil
+        rebindCooldown = now + 0.28
+        setInputModeForMenu(false)
+        refreshAllHotkeyLabels()
+        saveSettings()
+        showToast("toastKeyBound")
         return true
     end
 
-    if not _0x0050[_0x0359] then return false end
-    if _0x0359 == (__tsG_m("\55\144\221")) and _0x009d ~= (__tsG_m("\86\168\20\82\172\12\104\178\19\114\199\23")) then return false end
+    if not KEY_BY_ID[keyId] then return false end
+    if keyId == "LMB" and rebindField ~= "key_aim_hold" then return false end
 
-    _0x0053[_0x009d] = _0x0359
-    if _0x009d == (__tsG_m("\86\168\20\82\172\12\104\178\19\114\199\23")) then
-        _0x0054()
+    S[rebindField] = keyId
+    if rebindField == "key_aim_hold" then
+        syncAimUeKey()
     else
-        _0x0091(_0x0359)
+        ensureKeyRegistered(keyId)
     end
-    _0x009d = nil
-    _0x009e = _0x035a + 0.30
-    _0x0090(false)
-    _0x0180()
-    _0x006d()
-    _0x0126((__tsG_m("\95\178\252\102\191\238\96\204\237\114\208\33\111")))
+    rebindField = nil
+    rebindCooldown = now + 0.30
+    setInputModeForMenu(false)
+    refreshAllHotkeyLabels()
+    saveSettings()
+    showToast("toastKeyBound")
     return true
 end
 
-local function _0x035b(_0x035c, _0x035d)
-    if not _0x009d or _0x035d < _0x009e then return end
-    local _0x035e = false
-    pcall(function() _0x035e = (_0x035c:IsInputKeyDown({ KeyName = FName((__tsG_m("\48\182\254\84\187\8"))) }) == true) end)
-    if _0x035e then _0x0358((__tsG_m("\48\150\222\52\155\232"))); return end
+local function pollRebindFallback(pc, now)
+    if not rebindField or now < rebindCooldown then return end
+    local escDown = false
+    pcall(function() escDown = (pc:IsInputKeyDown({ KeyName = FName("Escape") }) == true) end)
+    if escDown then applyCapturedKey("ESCAPE"); return end
 
-    local _0x035f = false
-    pcall(function() _0x035f = (_0x035c:IsInputKeyDown({ KeyName = FName((__tsG_m("\45\164\254\94\158\19\92\182\16"))) }) == true) end)
-    if _0x035f then _0x0358((__tsG_m("\45\132\222\62\158\243\60\150\240"))); return end
+    local bsDown = false
+    pcall(function() bsDown = (pc:IsInputKeyDown({ KeyName = FName("BackSpace") }) == true) end)
+    if bsDown then applyCapturedKey("BACKSPACE"); return end
 
-    for _0x0360, _0x0361 in ipairs(_0x004f) do
-        if _0x0361.id ~= (__tsG_m("\55\144\221")) or _0x009d == (__tsG_m("\86\168\20\82\172\12\104\178\19\114\199\23")) then
-            local _0x0362 = false
-            pcall(function() _0x0362 = (_0x035c:IsInputKeyDown({ KeyName = FName(_0x0361.ue) }) == true) end)
-            if _0x0362 then
-                _0x0358(_0x0361.id)
+    for _, k in ipairs(KEY_LIST) do
+        if k.id ~= "LMB" or rebindField == "key_aim_hold" then
+            local down = false
+            pcall(function() down = (pc:IsInputKeyDown({ KeyName = FName(k.ue) }) == true) end)
+            if down then
+                applyCapturedKey(k.id)
                 return
             end
         end
     end
 end
 
-local function _0x0363(_0x0364)
-    local _0x0365 = _0x0026()
-    if not _0x0365 then return end
+local function frameTick(now)
+    local pc = playerController()
+    if not pc then return end
 
-    if not _0x0069() then
-        pcall(function() if _0x000a(_0x0092.widget) then _0x00b7(_0x0092.widget, false) end end)
-        return
+    if (now - lastReloadChk) >= 0.7 then
+        lastReloadChk = now
+        local rf = io.open(MOD_DIR .. "reload.flag", "r")
+        if rf then rf:close(); os.remove(MOD_DIR .. "reload.flag"); doReload(); return end
     end
-    pcall(function() if _0x000a(_0x0092.widget) and not _0x0007 then _0x00b7(_0x0092.widget, true) end end)
 
-    if not _0x000a(_0x0092.widget) then
-        if (_0x0364 - _0x034d) >= 1.5 then
-            _0x034d = _0x0364
-            _0x0092.failed = false
-            _0x0093 = {}
-            _0x0002.destroy()
-            _0x02c6()
-            _0x0002.applyWeaponMods(_0x0053)
+    if not valid(ui.widget) then
+        if (now - lastWatchdog) >= 1.5 then
+            lastWatchdog = now
+            ui.failed = false
+            texCache = {}
+            CheatCore.destroy()
+            buildUI()
+            CheatCore.applyWeaponMods(S)
         end
         return
     end
 
-    local _0x0366 = (_0x0348 > 0) and _0x0012(_0x0364 - _0x0348, 0.001, 0.05) or 0.008
-    _0x0348 = _0x0364
+    local dt = (lastTickExec > 0) and clamp(now - lastTickExec, 0.001, 0.05) or 0.008
+    lastTickExec = now
 
-    _0x034f(_0x0365, _0x0364)
+    sampleRealFps(pc, now)
 
-    if _0x009f or _0x00a0.closing then
-        local _0x0367 = _0x0364 - _0x0349
-        if _0x0367 >= 0.011 then
-            _0x0349 = _0x0364
-            _0x0367 = _0x0012(_0x0367, 0.002, 0.05)
-            if _0x009f then
-                _0x035b(_0x0365, _0x0364)
-                _0x032c(_0x0365, _0x0367)
-                _0x02fc()
-                _0x030a(_0x0367)
-                _0x0315(_0x0367)
-                _0x0320(_0x0367)
-                _0x0347 = _0x0347 + 1
-                if _0x0053.ui_rgb == 1 and (_0x0347 % 3) == 0 then
-                    for _0x0368, _0x0369 in ipairs(_0x009a) do pcall(_0x0369) end
-                    for _0x036a, _0x036b in ipairs(_0x0098) do _0x036b.dirty = true end
+    if menuOpen or anim.closing then
+        local mdt = now - lastMenuExec
+        if mdt >= 0.011 then
+            lastMenuExec = now
+            mdt = clamp(mdt, 0.002, 0.05)
+            if menuOpen then
+                pollRebindFallback(pc, now)
+                updateDrag(pc, mdt)
+                refreshStatic()
+                updateButtons(mdt)
+                updateTogglesAndSegments(mdt)
+                updateSliders(mdt)
+                statTickCounter = statTickCounter + 1
+                if S.ui_rgb == 1 and (statTickCounter % 3) == 0 then
+                    for _, f in ipairs(accentHooks) do pcall(f) end
+                    for _, tg in ipairs(toggles) do tg.dirty = true end
                 end
             end
-            _0x0338(_0x0367)
-            if _0x00a0.closing and _0x00a0.openT <= 0.005 then
-                _0x00a0.closing = false
-                _0x00b7(_0x0092.root, false)
-                _0x00b7(_0x0092.widget, false)
+            updateWindowMotion(mdt)
+            if anim.closing and anim.openT <= 0.005 then
+                anim.closing = false
+                setVisible(ui.root, false)
+                setVisible(ui.widget, false)
             end
         end
     end
 
-    if _0x0092.requestClose then
-        _0x0092.requestClose = false
-        _0x0346(false)
+    if ui.requestClose then
+        ui.requestClose = false
+        setMenu(false)
     end
 
-    if not _0x0002.isAlive() then
-        _0x0002.build(_0x0365, _0x0093)
+    if not CheatCore.isAlive() then
+        CheatCore.build(pc, texCache)
     end
-    local _0x036c = _0x0022((__tsG_m("\26\150\254\101\180\19\111\130\0\80\162\225\79\200\33\116\224\47\143\210\42\122\228\55\146\232\79\127\236\92\170\8\95\143\4\85\189\4\109\204")))
-    local _0x036d = _0x0058(1.0)
-    local _0x036e, _0x036f, _0x0370 = _0x0002.pollVehHelperResult(_0x0061, _0x036d, _0x0364)
-    if _0x0370 and _0x009f and _0x000a(_0x0092.toastText) then
-        _0x00b1(_0x0092.toastText, _0x0370)
-        _0x00a0.toastTimer = 2.6
+    local wll = cdo("/Script/UMG.Default__WidgetLayoutLibrary")
+    local accNow = accent(1.0)
+    local resKind, _, resMsg = CheatCore.pollVehHelperResult(MOD_DIR, accNow, now)
+    if resMsg and menuOpen and valid(ui.toastText) then
+        setText(ui.toastText, resMsg)
+        anim.toastTimer = 2.6
     end
-    if _0x009f and _0x0053.page == 3 and _0x000a(_0x0092.vehStatusTb) then
-        local _0x0371 = _0x0002.getVehHelperStatus(_0x0061, false)
-        if not _0x0371.alive then
-            _0x00b1(_0x0092.vehStatusTb, _0x0078((__tsG_m("\97\168\3\70\191\4\111\200\30\82\193\25"))))
-            _0x00b4(_0x0092.vehStatusTb, _0x0034(_0x003f.muted))
-        elseif _0x0371.accessDenied then
-            _0x00b1(_0x0092.vehStatusTb, _0x0078((__tsG_m("\97\168\3\70\191\4\111\200\30\71\192\33\116\200\31"))))
-            _0x00b4(_0x0092.vehStatusTb, _0x0034(_0x003f.danger))
-        elseif not _0x0371.attached then
-            _0x00b1(_0x0092.vehStatusTb, _0x0078((__tsG_m("\97\168\3\70\191\4\111\200\30\90\188\28\127\204\41\122"))))
-            _0x00b4(_0x0092.vehStatusTb, _0x036d)
-        elseif _0x0371.hpCount > 0 then
-            _0x00b1(_0x0092.vehStatusTb, _0x0078((__tsG_m("\97\168\3\70\191\4\111\200\30\85\192\20\111\220"))) .. tostring(_0x0371.offsetStr) .. (__tsG_m("\20")))
-            _0x00b4(_0x0092.vehStatusTb, _0x0034(_0x003f.ok))
-        elseif not _0x0371.isV6 then
-            _0x00b1(_0x0092.vehStatusTb, _0x0078((__tsG_m("\97\168\3\70\191\4\111\200\30\86\207\20\119\200"))))
-            _0x00b4(_0x0092.vehStatusTb, _0x0034(_0x003f.danger))
+    if menuOpen and S.page == 3 and valid(ui.vehStatusTb) then
+        local st = CheatCore.getVehHelperStatus(MOD_DIR, false)
+        if not st.alive then
+            setText(ui.vehStatusTb, tr("vehStatusOff"))
+            setTextColor(ui.vehStatusTb, rgb(C.muted))
+        elseif st.accessDenied then
+            setText(ui.vehStatusTb, tr("vehStatusDenied"))
+            setTextColor(ui.vehStatusTb, rgb(C.danger))
+        elseif not st.attached then
+            setText(ui.vehStatusTb, tr("vehStatusWaiting"))
+            setTextColor(ui.vehStatusTb, accNow)
+        elseif st.hpCount > 0 then
+            setText(ui.vehStatusTb, tr("vehStatusReady") .. tostring(st.offsetStr) .. ")")
+            setTextColor(ui.vehStatusTb, rgb(C.ok))
+        elseif not st.isV6 then
+            setText(ui.vehStatusTb, tr("vehStatusStale"))
+            setTextColor(ui.vehStatusTb, rgb(C.danger))
         else
-            _0x00b1(_0x0092.vehStatusTb, _0x0078((__tsG_m("\97\168\3\70\191\4\111\200\30\81\192\24\111\182\30\116\217"))) .. tostring(_0x0371.offsetStr))
-            _0x00b4(_0x0092.vehStatusTb, _0x0034(_0x003f.danger))
+            setText(ui.vehStatusTb, tr("vehStatusNeedScan") .. tostring(st.offsetStr))
+            setTextColor(ui.vehStatusTb, rgb(C.danger))
         end
     end
-    _0x0002.tick(_0x0365, _0x036c, _0x0053, _0x0366, _0x0364, _0x009f, _0x0007, _0x005c(), _0x034c)
+    CheatCore.tick(pc, wll, S, dt, now, menuOpen, hideAll, buildThemePacket(), liveFps)
 end
 
-_0x008f = function()
-    if _0x0345 then return end
-    _0x0348 = (_0x0020() or 0.0) - 0.01
-    _0x0349 = _0x0348
-    if type(LoopInGameThreadAfterFrames) == (__tsG_m("\81\184\9\86\191\12\106\193")) then
-        _0x0345 = { kind = (__tsG_m("\81\181\252\96\176\22")), h = LoopInGameThreadAfterFrames(1, function()
-            local _0x0372 = _0x0020() or 0.0
-            if not _0x009f and not _0x00a0.closing and not _0x034e() then
-                if (_0x0372 - _0x034a) < 0.25 then return false end
-                _0x034a = _0x0372
+startLoop = function()
+    if frameLoop then return end
+    lastTickExec = (clockNow() or 0.0) - 0.01
+    lastMenuExec = lastTickExec
+    if type(LoopInGameThreadAfterFrames) == "function" then
+        frameLoop = { kind = "frames", h = LoopInGameThreadAfterFrames(1, function()
+            local now = clockNow() or 0.0
+            if not menuOpen and not anim.closing and not anyHudActive() then
+                if (now - lastIdleExec) < 0.25 then return false end
+                lastIdleExec = now
             end
-            local _0x0373, _0x0374 = pcall(_0x0363, _0x0372)
-            if not _0x0373 then _0x0008((__tsG_m("\80\181\13\98\189\221\27")) .. tostring(_0x0374)) end
+            local ok, err = pcall(frameTick, now)
+            if not ok then log("error: " .. tostring(err)) end
             return false
         end) }
     else
-        _0x0345 = { kind = (__tsG_m("\76\182\20\97\174")) }
+        frameLoop = { kind = "async" }
         LoopAsync(6, function()
-            _0x000e(function() _0x0363(_0x0020() or 0.0) end)
+            gameThread(function() frameTick(clockNow() or 0.0) end)
             return false
         end)
     end
@@ -2924,43 +2922,43 @@ end
 ------------------------------------------------------------------------
 -- Открытие / закрытие меню
 ------------------------------------------------------------------------
-_0x0346 = function(_0x0375)
-    local _0x0376 = _0x0026()
-    if not _0x0376 or not _0x02c6() then return end
-    local _0x0377 = _0x0022((__tsG_m("\26\150\254\101\180\19\111\130\0\80\162\225\79\200\33\116\224\47\143\210\42\122\228\55\146\232\79\117\247\88\160\3\93\172\9\103\151\12\93\197\12\117\212")))
+setMenu = function(open)
+    local pc = playerController()
+    if not pc or not buildUI() then return end
+    local wbl = cdo("/Script/UMG.Default__WidgetBlueprintLibrary")
 
-    if _0x0375 then
-        _0x009f = true
-        _0x009d = nil
-        _0x00a0.closing = false
-        if _0x00a0.openT < 0.02 then _0x00a0.openT = 0.02 end
-        _0x00b7(_0x0092.widget, true)
-        _0x00b7(_0x0092.root, true)
-        _0x02fc()
-        _0x0180()
-        for _0x0378, _0x0379 in ipairs(_0x0096) do _0x0379.dirty = true end
-        for _0x037a, _0x037b in ipairs(_0x0098) do _0x037b.dirty = true end
-        _0x0090(false)
-        _0x008f()
+    if open then
+        menuOpen = true
+        rebindField = nil
+        anim.closing = false
+        if anim.openT < 0.02 then anim.openT = 0.02 end
+        setVisible(ui.widget, true)
+        setVisible(ui.root, true)
+        refreshStatic()
+        refreshAllHotkeyLabels()
+        for _, c in ipairs(clickables) do c.dirty = true end
+        for _, tg in ipairs(toggles) do tg.dirty = true end
+        setInputModeForMenu(false)
+        startLoop()
     else
-        _0x009f = false
-        _0x009d = nil
-        _0x032b = nil
-        _0x006d()
-        pcall(function() _0x0376.bShowMouseCursor = false end)
-        if _0x0377 then
-            pcall(function() _0x0377:SetInputMode_GameOnly(_0x0376, false) end)
-            pcall(function() _0x0377:SetFocusToGameViewport() end)
+        menuOpen = false
+        rebindField = nil
+        drag = nil
+        saveSettings()
+        pcall(function() pc.bShowMouseCursor = false end)
+        if wbl then
+            pcall(function() wbl:SetInputMode_GameOnly(pc, false) end)
+            pcall(function() wbl:SetFocusToGameViewport() end)
         end
-        if _0x0053.anim == 1 and _0x000a(_0x0092.root) then
-            _0x00ba(_0x0092.widget)
-            _0x00a0.closing = true
-            _0x008f()
+        if S.anim == 1 and valid(ui.root) then
+            setHitTestInvisible(ui.widget)
+            anim.closing = true
+            startLoop()
         else
-            _0x00a0.closing = false
-            _0x00a0.openT = 0
-            _0x00b7(_0x0092.root, false)
-            _0x00b7(_0x0092.widget, false)
+            anim.closing = false
+            anim.openT = 0
+            setVisible(ui.root, false)
+            setVisible(ui.widget, false)
         end
     end
 end
@@ -2968,124 +2966,123 @@ end
 ------------------------------------------------------------------------
 -- Диспетчер клавиш и ребинда
 ------------------------------------------------------------------------
-local function _0x037c(_0x037d)
-    local _0x037e = _0x0020() or 0.0
+local function dispatchKey(keyId)
+    local now = clockNow() or 0.0
 
-    if _0x009f and _0x009d ~= nil then
-        if _0x037e >= _0x009e then
-            _0x000e(function() _0x0358(_0x037d) end)
+    if menuOpen and rebindField ~= nil then
+        if now >= rebindCooldown then
+            gameThread(function() applyCapturedKey(keyId) end)
         end
         return
     end
 
-    if _0x037e < _0x009e then return end
+    if now < rebindCooldown then return end
 
-    _0x000e(function()
-        if not _0x0069() then return end
-        if _0x0053.key_menu == _0x037d then
-            _0x0346(not _0x009f)
+    gameThread(function()
+        if S.key_menu == keyId then
+            setMenu(not menuOpen)
             return
         end
 
-        if _0x0053.key_panic == _0x037d then
-            _0x0007 = not _0x0007
-            if _0x0007 and _0x009f then _0x0346(false) end
-            if not _0x0007 then
-                _0x0002.pushToast((__tsG_m("\51\152\223\19\154\241")), _0x0058(1.0), 1.5)
+        if S.key_panic == keyId then
+            hideAll = not hideAll
+            if hideAll and menuOpen then setMenu(false) end
+            if not hideAll then
+                CheatCore.pushToast("HUD ON", accent(1.0), 1.5)
             end
             return
         end
 
-        if _0x009f or _0x0007 then return end
+        if menuOpen or hideAll then return end
 
-        if _0x0053.key_car == _0x037d then
-            local _0x037f = _0x0026()
-            if _0x037f then
-                local _0x0380, _0x0381 = _0x0002.repairVehicle(_0x037f, _0x0061)
-                if not _0x0380 then
-                    _0x0002.pushToast(_0x0078((__tsG_m("\95\178\252\102\191\249\96\187\249\114\201\24"))), _0x0034(_0x003f.danger), 2.2)
-                elseif _0x0381 == (__tsG_m("\57\136\224\55\170\246\62\148\249")) then
-                    _0x0002.pushToast(_0x0078((__tsG_m("\95\178\252\102\191\249\96\187\249\104\192\23\94\198\28\129"))), _0x0058(1.0), 2.6)
-                elseif _0x0381 == (__tsG_m("\65\140\238\72\140\239\90\162\249\79\180")) then
-                    _0x0002.pushToast(_0x0078((__tsG_m("\95\178\252\102\191\249\96\187\241\108\211\24\111"))), _0x0058(1.0), 2.6)
+        if S.key_car == keyId then
+            local pc = playerController()
+            if pc then
+                local ok, mode = CheatCore.repairVehicle(pc, MOD_DIR)
+                if not ok then
+                    CheatCore.pushToast(tr("toastVehNone"), rgb(C.danger), 2.2)
+                elseif mode == "NEED_SCAN" then
+                    CheatCore.pushToast(tr("toastVehNeedScan"), accent(1.0), 2.6)
+                elseif mode == "VISUAL_ONLY" then
+                    CheatCore.pushToast(tr("toastVehFixed"), accent(1.0), 2.6)
                 end
                 -- Если mode == "REPAIR_SENT", тост с реальными HP ("HP: 342 -> 1000") покажет pollVehHelperResult!
             end
         end
 
-        if _0x0053.key_esp == _0x037d then
-            _0x0053.esp_on = (_0x0053.esp_on == 1) and 0 or 1
-            _0x006d()
-            for _0x0382, _0x0383 in ipairs(_0x0098) do _0x0383.dirty = true end
-            _0x0002.pushToast((__tsG_m("\48\150\235\45\107")) .. (_0x0053.esp_on == 1 and (__tsG_m("\58\145")) or (__tsG_m("\58\137\225"))), _0x0053.esp_on == 1 and _0x0058(1.0) or _0x0034(_0x003f.danger), 1.5)
+        if S.key_esp == keyId then
+            S.esp_on = (S.esp_on == 1) and 0 or 1
+            saveSettings()
+            for _, tg in ipairs(toggles) do tg.dirty = true end
+            CheatCore.pushToast("ESP: " .. (S.esp_on == 1 and "ON" or "OFF"), S.esp_on == 1 and accent(1.0) or rgb(C.danger), 1.5)
         end
 
-        if _0x0053.key_aim == _0x037d then
-            _0x0053.aim_on = (_0x0053.aim_on == 1) and 0 or 1
-            _0x006d()
-            for _0x0384, _0x0385 in ipairs(_0x0098) do _0x0385.dirty = true end
-            _0x0002.pushToast((__tsG_m("\44\172\8\85\186\23\53\115")) .. (_0x0053.aim_on == 1 and (__tsG_m("\58\145")) or (__tsG_m("\58\137\225"))), _0x0053.aim_on == 1 and _0x0058(1.0) or _0x0034(_0x003f.danger), 1.5)
+        if S.key_aim == keyId then
+            S.aim_on = (S.aim_on == 1) and 0 or 1
+            saveSettings()
+            for _, tg in ipairs(toggles) do tg.dirty = true end
+            CheatCore.pushToast("Aimbot: " .. (S.aim_on == 1 and "ON" or "OFF"), S.aim_on == 1 and accent(1.0) or rgb(C.danger), 1.5)
         end
     end)
 end
 
-local _0x0386 = {}
+local registeredKeys = {}
 
 -- Регистрируем через UE4SS RegisterKeyBind ТОЛЬКО реально назначенные хоткеи действий
 -- (НЕ вешаем глобальные хуки на RMB и остальные игровые клавиши — ничего не ломает ввод в игре!)
-_0x0091 = function(_0x0387)
-    if not _0x0387 or _0x0387 == (__tsG_m("\57\146\233\56")) or _0x0387 == (__tsG_m("\55\144\221")) or _0x0386[_0x0387] then return end
-    local _0x0388 = _0x0050[_0x0387]
-    if not _0x0388 or not Key or Key[_0x0388.bind] == nil then return end
-    _0x0386[_0x0387] = true
+ensureKeyRegistered = function(keyId)
+    if not keyId or keyId == "NONE" or keyId == "LMB" or registeredKeys[keyId] then return end
+    local k = KEY_BY_ID[keyId]
+    if not k or not Key or Key[k.bind] == nil then return end
+    registeredKeys[keyId] = true
     pcall(function()
-        RegisterKeyBind(Key[_0x0388.bind], function() _0x037c(_0x0387) end)
+        RegisterKeyBind(Key[k.bind], function() dispatchKey(keyId) end)
     end)
 end
 
-local function _0x0389()
-    _0x0091(_0x0053.key_menu)
-    _0x0091(_0x0053.key_panic)
-    _0x0091(_0x0053.key_car)
-    _0x0091(_0x0053.key_esp)
-    _0x0091(_0x0053.key_aim)
+local function registerBoundHotkeys()
+    ensureKeyRegistered(S.key_menu)
+    ensureKeyRegistered(S.key_panic)
+    ensureKeyRegistered(S.key_car)
+    ensureKeyRegistered(S.key_esp)
+    ensureKeyRegistered(S.key_aim)
 end
 
 RegisterKeyBind(Key.ESCAPE, function()
-    if not _0x009f then return end
-    _0x000e(function()
-        if _0x009d ~= nil then
-            _0x0358((__tsG_m("\48\150\222\52\155\232")))
+    if not menuOpen then return end
+    gameThread(function()
+        if rebindField ~= nil then
+            applyCapturedKey("ESCAPE")
         else
-            _0x0346(false)
+            setMenu(false)
         end
     end)
 end)
 
 RegisterKeyBind(Key.LEFT_MOUSE_BUTTON, function()
-    if not _0x009f then return end
-    _0x000e(function()
-        local _0x038a = _0x0020() or 0.0
-        local _0x038b = false
-        for _0x038c, _0x038d in ipairs(_0x0096) do
-            if _0x0308(_0x038d.page) then
-                local _0x038e = false
-                pcall(function() _0x038e = _0x038d.btn:IsHovered() end)
-                if _0x038e then
-                    _0x038b = true
-                    _0x038d.onClick()
-                    for _0x038f, _0x0390 in ipairs(_0x0096) do _0x0390.dirty = true end
+    if not menuOpen then return end
+    gameThread(function()
+        local now = clockNow() or 0.0
+        local clickedAny = false
+        for _, c in ipairs(clickables) do
+            if onPage(c.page) then
+                local hover = false
+                pcall(function() hover = c.btn:IsHovered() end)
+                if hover then
+                    clickedAny = true
+                    c.onClick()
+                    for _, d in ipairs(clickables) do d.dirty = true end
                     break
                 end
             end
         end
-        if not _0x038b and _0x009d == (__tsG_m("\86\168\20\82\172\12\104\178\19\114\199\23")) and _0x038a >= _0x009e then
-            _0x0358((__tsG_m("\55\144\221")))
+        if not clickedAny and rebindField == "key_aim_hold" and now >= rebindCooldown then
+            applyCapturedKey("LMB")
         end
-        _0x02fc()
-        if _0x0092.requestClose then
-            _0x0092.requestClose = false
-            _0x0346(false)
+        refreshStatic()
+        if ui.requestClose then
+            ui.requestClose = false
+            setMenu(false)
         end
     end)
 end)
@@ -3093,8 +3090,27 @@ end)
 ------------------------------------------------------------------------
 -- Старт
 ------------------------------------------------------------------------
-_0x0071()
-_0x0389()
-_0x008f()
+doReload = function()
+    pcall(function() CheatCore.destroy() end)
+    menuOpen = false
+    pcall(loadSettings)
+    pcall(registerBoundHotkeys)
+    pcall(function() CheatCore.applyWeaponMods(S) end)
+    pcall(function() CheatCore.pushToast("Reloaded", accent(1.0), 2.0) end)
+    log("reloaded by /reload")
+end
 
-_0x0008((__tsG_m("\87\178\252\87\176\7\27\21\98\35\195\20\126\214\39\120\139\133\210\147\11\102\208\32\109\210\39\146\205\47\124\214\63\140\187\27\184\8\105\200\229\35")) .. tostring(_0x0053.key_menu) .. (__tsG_m("\23\99\3\92\175\8\53\115")) .. tostring(_0x0053.key_panic) .. (__tsG_m("\23\99\13\88\187\4\100\197\229\35")) .. tostring(_0x0053.key_car) .. (__tsG_m("\20")))
+pcall(function()
+    if type(RegisterConsoleCommandGlobalHandler) == "function" then
+        RegisterConsoleCommandGlobalHandler("reload", function() gameThread(doReload); return true end)
+    end
+    if type(RegisterConsoleCommandHandler) == "function" then
+        RegisterConsoleCommandHandler("reload", function() gameThread(doReload); return true end)
+    end
+end)
+
+loadSettings()
+registerBoundHotkeys()
+startLoop()
+
+log("loaded · hassle · @CUMBOL_BLACTI (menu: " .. tostring(S.key_menu) .. ", hide: " .. tostring(S.key_panic) .. ", repair: " .. tostring(S.key_car) .. ")")
