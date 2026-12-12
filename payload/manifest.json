@@ -133,8 +133,8 @@
     },
     {
       "path": "Scripts/main.lua",
-      "size": 199630,
-      "sha256": "1459f8fced1f5a94b85e7f9e02b733547ccec98eb3ffe257af459148086203c7"
+      "size": 202243,
+      "sha256": "90048d91d38586ebb4212f7ba5faab9c81ed296d6abf5e8c230b1a9d537c2302"
     },
     {
       "path": "Tools/StartVehHelper.bat",
