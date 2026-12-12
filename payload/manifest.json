@@ -1,7 +1,7 @@
 {
   "name": "tsukiyomi",
   "channel": "stable",
-  "version": "2026.12.10",
+  "version": "2026.12.12",
   "build_exe": "HassleOnline-Win64-Shipping.exe",
   "build_size": "0xB21D000",
   "mod_root": "Tsukiyomi",
@@ -128,8 +128,8 @@
     },
     {
       "path": "Scripts/cheat_core.lua",
-      "size": 170768,
-      "sha256": "004e1927f6b98ec2bbd72c48cd2ea1d7d73860cb12b7795bbda5cfa56a947366"
+      "size": 170224,
+      "sha256": "a3145022722236c054ff85cbc3e5ee5b8ed1541ae384b7b3045efa683bff956d"
     },
     {
       "path": "Scripts/main.lua",
@@ -139,22 +139,22 @@
     {
       "path": "Tools/StartVehHelper.bat",
       "size": 2031,
-      "sha256": "2208aae22ab810b0b8f83b6dddd2179732c1eba49dcd706761c4c38809b3ded8"
+      "sha256": "28b48c74ee9fa2b9d8571212f405572ca49258bcbbb2b74e5bd890e80314867a"
     },
     {
       "path": "Tools/VehRepairHelper.cs",
-      "size": 58111,
-      "sha256": "097644491ec17283939b57744fe744e569f9b8dca13812af8a19228c11cf1e56"
+      "size": 59484,
+      "sha256": "fde03ebec1eb2a55b12acfddf2c07a160ba653b576c8a445b28c11c75d06afb6"
     },
     {
       "path": "Tools/VehRepairHelper.exe",
-      "size": 32256,
-      "sha256": "7a547c91bbb0e8100387ff1cfdef36bf184e103fa5c927a79c0e9f260f06899a"
+      "size": 32768,
+      "sha256": "f3b0f328ed00945abceda485fb77aa2cc3af5a239d2110ca7e343df608afff5a"
     },
     {
-      "path": "Tools/helper_v8.stamp",
+      "path": "Tools/helper_v9.stamp",
       "size": 3,
-      "sha256": "8260e407ae8e0e29db823a3603eeab154fbae1ae8bfb138f869c1bb031eb6aac"
+      "sha256": "ffc49ca90bd6b19ba3895c22fb2693806d90300f7705d3b3c7f6e83a4cd06405"
     },
     {
       "path": "enabled.txt",

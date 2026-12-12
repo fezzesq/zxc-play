@@ -636,7 +636,7 @@ namespace TsukiyomiVehHelper
             try
             {
                 bool createdNew;
-                using (Mutex singleInst = new Mutex(true, "Local\\TsukiyomiVehRepairHelper_v8", out createdNew))
+                using (Mutex singleInst = new Mutex(true, "Local\\TsukiyomiVehRepairHelper_v9", out createdNew))
                 {
                     if (!createdNew)
                     {
@@ -660,7 +660,7 @@ namespace TsukiyomiVehHelper
                     try { if (File.Exists(CmdPath)) File.Delete(CmdPath); } catch { }
                     try { if (File.Exists(ResPath)) File.Delete(ResPath); } catch { }
 
-                    Log("Ready (v8). ModDir = " + ModDir);
+                    Log("Ready (v9). ModDir = " + ModDir);
                     try { File.WriteAllText(Path.Combine(ModDir, "veh_helper.hwid"), ComputeHwid(), Utf8NoBom); } catch { }
                     Log("Searching for HassleOnline game process (with UE4SS.dll)...");
                     RunLoop();
@@ -825,21 +825,22 @@ namespace TsukiyomiVehHelper
             if (!proc.IsAlive) return;
             if (!File.Exists(OffsetsPath))
             {
-                if (proc.MainSize == VERIFIED_BUILD_SIZE)
+                // Vehicle+0x55C — это оффсет ВНУТРИ структуры машины, не абсолютный адрес.
+                // Он не должен гейтиться размером всего модуля: при патче игры SizeOfImage
+                // меняется, а раскладка структуры машины обычно нет. Поэтому сеем всегда;
+                // от неверного оффсета защищает runtime-проверка правдоподобности при REPAIR.
+                VerifiedHpOffsets.Add(new NumCandidate
                 {
-                    VerifiedHpOffsets.Add(new NumCandidate
-                    {
-                        RootName = "Vehicle",
-                        PtrOffset = -1,
-                        Offset = VERIFIED_VEH_HP_OFFSET,
-                        Kind = ValKind.F32,
-                        TargetMax = 1000.0,
-                    });
-                    SaveOffsetsConfig(proc);
-                    Log(string.Format(CultureInfo.InvariantCulture,
-                        "Loaded built-in verified offset: Vehicle+0x{0:X}:f32 (build Size=0x{1:X})",
-                        VERIFIED_VEH_HP_OFFSET, proc.MainSize));
-                }
+                    RootName = "Vehicle",
+                    PtrOffset = -1,
+                    Offset = VERIFIED_VEH_HP_OFFSET,
+                    Kind = ValKind.F32,
+                    TargetMax = 1000.0,
+                });
+                SaveOffsetsConfig(proc);
+                Log(string.Format(CultureInfo.InvariantCulture,
+                    "Seeded built-in offset Vehicle+0x{0:X}:f32 (build Size=0x{1:X}, verified=0x{2:X})",
+                    VERIFIED_VEH_HP_OFFSET, proc.MainSize, VERIFIED_BUILD_SIZE));
                 return;
             }
 
@@ -905,7 +906,7 @@ namespace TsukiyomiVehHelper
             }
             catch { }
 
-            if (VerifiedHpOffsets.Count == 0 && proc.MainSize == VERIFIED_BUILD_SIZE)
+            if (VerifiedHpOffsets.Count == 0)
             {
                 VerifiedHpOffsets.Add(new NumCandidate
                 {
@@ -916,8 +917,8 @@ namespace TsukiyomiVehHelper
                     TargetMax = 1000.0,
                 });
                 Log(string.Format(CultureInfo.InvariantCulture,
-                    "Loaded built-in verified offset: Vehicle+0x{0:X}:f32 (build Size=0x{1:X})",
-                    VERIFIED_VEH_HP_OFFSET, proc.MainSize));
+                    "Seeded built-in offset Vehicle+0x{0:X}:f32 (build Size=0x{1:X}, verified=0x{2:X})",
+                    VERIFIED_VEH_HP_OFFSET, proc.MainSize, VERIFIED_BUILD_SIZE));
             }
         }
 
@@ -1296,7 +1297,8 @@ namespace TsukiyomiVehHelper
                 ulong dmgAddr = ParseHex(tok[2]);
 
                 if (proc.MainSize == 0) proc.ResolveMainModuleByHandle();
-                if (VerifiedHpOffsets.Count == 0 && proc.MainSize == VERIFIED_BUILD_SIZE)
+                // Оффсет структуры, не абсолют: сеем всегда, не гейтим размером модуля.
+                if (VerifiedHpOffsets.Count == 0)
                 {
                     VerifiedHpOffsets.Add(new NumCandidate
                     {
@@ -1309,13 +1311,16 @@ namespace TsukiyomiVehHelper
                     SaveOffsetsConfig(proc);
                 }
                 if (VerifiedHpOffsets.Count == 0)
-                    return "ERR|NO_OFFSET|Несовпадение билда игры — обнови оффсет";
+                    return "ERR|NO_OFFSET|Нет оффсета HP";
 
                 EnsureProcessMapsAddress(proc, TargetProcess.IsValidUserAddr(vehAddr) ? vehAddr : dmgAddr);
 
                 int wroteCount = 0;
+                int skippedRange = 0;
                 double firstOld = -1.0;
                 double firstMax = 1000.0;
+                double probedVal = double.NaN; // что реально лежит по первому адресу — для диагностики
+                bool probedOk = false;
 
                 foreach (NumCandidate c in VerifiedHpOffsets)
                 {
@@ -1324,9 +1329,14 @@ namespace TsukiyomiVehHelper
 
                     double curVal;
                     if (!ReadNumValue(proc, fAddr, c.Kind, out curVal)) continue;
+                    if (!probedOk) { probedVal = curVal; probedOk = true; }
 
                     double limit = Math.Max(2000.0, c.TargetMax * 2.0);
-                    if (curVal < -50.0 || curVal > limit) continue;
+                    if (curVal < -50.0 || curVal > limit || double.IsNaN(curVal) || double.IsInfinity(curVal))
+                    {
+                        skippedRange++;
+                        continue;
+                    }
 
                     if (firstOld < 0.0) { firstOld = curVal; firstMax = c.TargetMax; }
                     byte[] valBytes;
@@ -1348,7 +1358,13 @@ namespace TsukiyomiVehHelper
                 }
 
                 if (wroteCount == 0)
-                    return "ERR|WRITE_FAIL|Не удалось записать HP (сбрось и повтори скан)";
+                {
+                    if (skippedRange > 0 && probedOk)
+                        return string.Format(CultureInfo.InvariantCulture,
+                            "ERR|OFFSET_MOVED|HP@Vehicle+0x{0:X}={1:F1} вне [0..2000] — билд сместил оффсет, пришли это число",
+                            VERIFIED_VEH_HP_OFFSET, probedVal);
+                    return "ERR|WRITE_FAIL|Нет доступа к памяти (запусти хелпер от админа)";
+                }
 
                 return string.Format(CultureInfo.InvariantCulture,
                     "OK|REPAIR|HP: {0:F1} -> {1:F0} ({2} полей)", firstOld, firstMax, wroteCount);
